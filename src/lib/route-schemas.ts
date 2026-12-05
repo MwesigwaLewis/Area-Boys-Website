@@ -1,0 +1,103 @@
+import { z } from 'zod';
+
+/**
+ * Schemas shared between a top-level route.ts (list/create) and its
+ * [id]/[name] sibling (get/update/delete one). These used to be `export`ed
+ * directly from the top-level route.ts files and imported from '../route' —
+ * which built locally but fails Next.js's production build: route.ts files
+ * may only export HTTP method handlers (GET/POST/etc.) and a small set of
+ * reserved config fields (dynamic, revalidate, runtime, ...), not arbitrary
+ * named exports like a Zod schema. Moving the shared ones here (and just
+ * un-exporting the schemas that were only ever used locally) fixes that
+ * without changing any validation behavior.
+ *
+ * Deliberately separate from src/utils/validation.ts: that file already has
+ * its own independently-defined schemas under some of these same names
+ * (e.g. UpdateMemberSchema, CreateEventSchema) for a different purpose
+ * (user-creation-shaped validation) — merging the two would collide.
+ */
+
+export const UpdateMediaSchema = z.object({
+  altText: z.string().optional(),
+  caption: z.string().optional(),
+  description: z.string().optional(),
+  isPublic: z.boolean().optional(),
+  isFeatured: z.boolean().optional(),
+  orderIndex: z.number().optional(),
+});
+
+export const CreateUpdateSchema = z.object({
+  title: z.string().min(1).max(200),
+  slug: z.string().min(1).max(200).regex(/^[a-z0-9-]+$/),
+  content: z.string().min(1).max(10000),
+  excerpt: z.string().max(500).optional(),
+  authorId: z.string().optional(),
+  publishDate: z.string().optional(),
+  isFeatured: z.boolean().default(false),
+  isPublic: z.boolean().default(true),
+  mainImageId: z.string().optional(),
+  categoryIds: z.array(z.string()).optional(),
+});
+export type CreateUpdateData = z.infer<typeof CreateUpdateSchema>;
+
+export const CreateEventSchema = z.object({
+  title: z.string().min(1).max(200),
+  slug: z.string().min(1).max(200).regex(/^[a-z0-9-]+$/),
+  description: z.string().max(5000).optional(),
+  startDate: z.string(),
+  endDate: z.string().optional(),
+  startTime: z.string().optional(),
+  endTime: z.string().optional(),
+  location: z.string().max(200).optional(),
+  venue: z.string().max(200).optional(),
+  address: z.string().max(500).optional(),
+  status: z.enum(['UPCOMING', 'PAST', 'CANCELLED']).default('UPCOMING'),
+  isFeatured: z.boolean().default(false),
+  isPublic: z.boolean().default(true),
+  mainImageId: z.string().optional(),
+  memberIds: z.array(z.string()).optional(),
+  songIds: z.array(z.string()).optional(),
+});
+export type CreateEventData = z.infer<typeof CreateEventSchema>;
+
+export const CreateAlbumSchema = z.object({
+  title: z.string().min(1).max(200),
+  slug: z.string().min(1).max(200).regex(/^[a-z0-9-]+$/),
+  description: z.string().max(2000).optional(),
+  releaseDate: z.string().optional(),
+  isPublic: z.boolean().default(true),
+  artworkId: z.string().optional(),
+});
+export type CreateAlbumData = z.infer<typeof CreateAlbumSchema>;
+
+export const CreateMemorySchema = z.object({
+  title: z.string().min(1).max(200),
+  slug: z.string().min(1).max(200).regex(/^[a-z0-9-]+$/),
+  caption: z.string().max(500).optional(),
+  description: z.string().max(5000).optional(),
+  date: z.string().optional(),
+  location: z.string().max(200).optional(),
+  isFeatured: z.boolean().default(false),
+  isPublic: z.boolean().default(true),
+  mainImageId: z.string().optional(),
+  memberIds: z.array(z.string()).optional(),
+  songIds: z.array(z.string()).optional(),
+});
+export type CreateMemoryData = z.infer<typeof CreateMemorySchema>;
+
+export const UpdateFeatureToggleSchema = z.object({
+  status: z.enum(['ENABLED', 'DISABLED', 'HIDDEN']),
+});
+
+export const UpdateMemberSchema = z.object({
+  displayName: z.string().min(1).optional(),
+  slug: z.string().min(1).optional(),
+  instrument: z.string().optional(),
+  role: z.string().optional(),
+  currentSchool: z.string().optional(),
+  biography: z.string().optional(),
+  personalDesc: z.string().max(1000, 'Public note must be 1000 characters or fewer.').optional(),
+  isPublic: z.boolean().optional(),
+  status: z.enum(['ACTIVE', 'INACTIVE', 'PENDING', 'SUSPENDED']).optional(),
+  profilePhotoId: z.string().optional(),
+});

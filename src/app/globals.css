@@ -1,0 +1,270 @@
+/* ============================================================
+   THE AREA BOYS — "The Register"
+   Design language: East African school exercise book / class
+   register. Kraft paper, ballpoint-blue rule lines, rubber-stamp
+   badges, roll-call rows. Built for a band whose whole story is
+   "different schools, same sound" — so the site itself looks
+   like the register that proves it.
+   ============================================================ */
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --site-primary: #2A2419;
+  --site-primary-rgb: 42 36 25;
+  --site-secondary: #F3EAD1;
+  --site-secondary-rgb: 243 234 209;
+  --site-accent: #A63A2E;
+  --site-accent-rgb: 166 58 46;
+  /* ---- Palette (named) ---- */
+  --paper: #E4D6AC;        /* kraft cover */
+  --paper-light: var(--site-secondary);  /* ledger page */
+  --paper-white: #FAF5E7;  /* clean sheet, cards on cards */
+  --ink: var(--site-primary);          /* graphite / pencil-black */
+  --ink-soft: rgb(var(--site-primary-rgb) / 0.62);
+  --ink-faint: rgb(var(--site-primary-rgb) / 0.38);
+  --ballpoint: #24467D;    /* rule-line / school-pen blue */
+  --ballpoint-light: rgba(36, 70, 125, 0.12);
+  --stamp: var(--site-accent);        /* rubber-stamp red */
+  --stamp-light: rgb(var(--site-accent-rgb) / 0.12);
+  --uniform: #545C3E;      /* khaki / uniform green */
+  --uniform-light: rgba(84, 92, 62, 0.12);
+
+  --rule: rgba(36, 70, 125, 0.22);
+  --rule-strong: rgba(36, 70, 125, 0.4);
+  --hole: rgb(var(--site-primary-rgb) / 0.14);
+
+  --shadow-paper: 0 1px 0 rgb(var(--site-primary-rgb) / 0.06), 0 8px 20px -8px rgb(var(--site-primary-rgb) / 0.25);
+  --shadow-lift: 0 14px 30px -12px rgb(var(--site-primary-rgb) / 0.35);
+
+  --transition-fast: 150ms ease;
+  --transition: 220ms ease;
+  --transition-slow: 340ms ease;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html {
+  font-size: 16px;
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  font-family: var(--font-body), 'Courier New', monospace;
+  background-color: var(--paper);
+  color: var(--ink);
+  line-height: 1.6;
+  min-height: 100vh;
+  background-image:
+    radial-gradient(ellipse at top left, rgba(255,255,255,0.25), transparent 60%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E");
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-display), 'Arial Narrow', sans-serif;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  line-height: 1.05;
+  color: var(--ink);
+  text-transform: uppercase;
+}
+
+.hand {
+  font-family: var(--font-hand), cursive;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+a { color: inherit; text-decoration: none; transition: color var(--transition-fast); }
+a:hover { color: var(--stamp); }
+
+::selection { background-color: var(--stamp); color: var(--paper-white); }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--paper); }
+::-webkit-scrollbar-thumb { background: var(--ink-faint); border-radius: 0; }
+::-webkit-scrollbar-thumb:hover { background: var(--ink-soft); }
+
+:focus-visible { outline: 2px solid var(--stamp); outline-offset: 3px; }
+
+/* ---- Ruled ledger paper ---- */
+.ruled-page {
+  background-color: var(--paper-light);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 35px,
+    var(--rule) 35px,
+    var(--rule) 36px
+  );
+  position: relative;
+}
+
+.ruled-page::before {
+  content: '';
+  position: absolute;
+  top: 0; bottom: 0; left: 56px;
+  width: 1px;
+  background: var(--stamp-light);
+  background-color: rgba(166, 58, 46, 0.35);
+  pointer-events: none;
+}
+
+/* ---- Binder holes down the left margin ---- */
+.hole-margin {
+  position: relative;
+  padding-left: 2.75rem;
+}
+.hole-margin::before {
+  content: '';
+  position: absolute;
+  left: 1rem;
+  top: 0;
+  bottom: 0;
+  width: 14px;
+  background-image: radial-gradient(circle, var(--hole) 5px, transparent 5.5px);
+  background-size: 14px 48px;
+  background-repeat: repeat-y;
+  background-position: center 24px;
+}
+
+/* ---- Rubber stamp badge ---- */
+.stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  font-family: var(--font-display), sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  border: 2.5px solid currentColor;
+  border-radius: 3px;
+  padding: 0.3em 0.7em;
+  transform: rotate(-3deg);
+  position: relative;
+  mix-blend-mode: multiply;
+}
+.stamp::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  opacity: 0.5;
+}
+
+/* ---- Torn / rough edge divider between sections ---- */
+.torn-edge {
+  position: relative;
+  height: 18px;
+  width: 100%;
+  background: var(--paper);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='18' viewBox='0 0 40 18'%3E%3Cpath d='M0 6 L5 2 L10 9 L15 3 L20 8 L25 1 L30 7 L35 3 L40 6 L40 18 L0 18 Z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='18' viewBox='0 0 40 18'%3E%3Cpath d='M0 6 L5 2 L10 9 L15 3 L20 8 L25 1 L30 7 L35 3 L40 6 L40 18 L0 18 Z'/%3E%3C/svg%3E");
+  -webkit-mask-size: 40px 18px;
+  mask-size: 40px 18px;
+  -webkit-mask-repeat: repeat-x;
+  mask-repeat: repeat-x;
+}
+
+/* ---- Register row (the signature list pattern) ---- */
+.register-row {
+  display: grid;
+  grid-template-columns: 2.5rem 1fr auto;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.9rem 0.25rem;
+  border-bottom: 1px solid var(--rule-strong);
+  transition: background-color var(--transition-fast);
+}
+.register-row:hover { background-color: rgba(36, 70, 125, 0.05); }
+.register-row:first-child { border-top: 1px solid var(--rule-strong); }
+.register-no {
+  font-family: var(--font-display), sans-serif;
+  color: var(--ballpoint);
+  font-size: 0.95rem;
+}
+
+/* ---- Cards ---- */
+.card-ledger {
+  background: var(--paper-white);
+  border: 1px solid var(--ink-faint);
+  box-shadow: var(--shadow-paper);
+  transition: transform var(--transition), box-shadow var(--transition);
+}
+.card-ledger:hover { transform: translateY(-3px); box-shadow: var(--shadow-lift); }
+
+/* Form elements */
+input, textarea, select {
+  width: 100%;
+  padding: 0.65rem 0.85rem;
+  font-family: var(--font-body), monospace;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--paper-white);
+  border: 1.5px solid var(--ink-faint);
+  border-radius: 2px;
+  transition: all var(--transition-fast);
+}
+input:focus, textarea:focus, select:focus {
+  outline: none;
+  border-color: var(--ballpoint);
+  box-shadow: 0 0 0 3px var(--ballpoint-light);
+}
+input::placeholder, textarea::placeholder { color: var(--ink-faint); }
+
+.container {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 1rem;
+}
+@media (min-width: 640px) { .container { padding: 0 1.5rem; } }
+@media (min-width: 1024px) { .container { padding: 0 2rem; } }
+
+.section { padding: 4rem 0; }
+@media (min-width: 768px) { .section { padding: 5.5rem 0; } }
+@media (min-width: 1024px) { .section { padding: 7rem 0; } }
+
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fadeInUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes stampDown {
+  0% { opacity: 0; transform: scale(1.6) rotate(-8deg); }
+  60% { opacity: 1; transform: scale(0.96) rotate(-3deg); }
+  100% { opacity: 1; transform: scale(1) rotate(-3deg); }
+}
+.animate-fade-in { animation: fadeIn 0.6s ease both; }
+.animate-fade-in-up { animation: fadeInUp 0.6s ease both; }
+.animate-stamp { animation: stampDown 0.5s cubic-bezier(0.2, 0.8, 0.3, 1.1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in, .animate-fade-in-up, .animate-stamp { animation: none; }
+}
+
+.line-clamp-1 { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.line-clamp-3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+.prose { max-width: 68ch; color: var(--ink); }
+.prose p { margin: 1em 0; color: var(--ink-soft); }
+.prose a { color: var(--ballpoint); text-decoration: underline; text-underline-offset: 3px; }
+.prose h1, .prose h2, .prose h3, .prose h4 {
+  font-family: var(--font-display), sans-serif;
+  color: var(--ink);
+  margin: 1.4em 0 0.6em;
+}
+
+img { max-width: 100%; height: auto; display: block; }
+
+.skeleton {
+  background: linear-gradient(90deg, var(--paper-light) 25%, rgba(255,255,255,0.6) 50%, var(--paper-light) 75%);
+  background-size: 200% 100%;
+  animation: skeleton-loading 1.5s infinite;
+  border-radius: 2px;
+}
+@keyframes skeleton-loading { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }

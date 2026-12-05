@@ -1,0 +1,9 @@
+{
+  "name": "The Area Boys",
+  "short_name": "The Area Boys",
+  "description": "A group of friends who made music together during school, went separate ways after S4, and continue to stay connected through music.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#E4D6AC",
+  "theme_color": "#E4D6AC"
+}

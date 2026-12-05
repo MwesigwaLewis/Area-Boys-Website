@@ -1,0 +1,9 @@
+* text=auto
+*.md text
+*.txt text
+*.ts text=auto
+*.tsx text=auto
+*.js text=auto
+*.json text=auto
+*.yml text=auto
+*.yaml text=auto

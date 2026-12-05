@@ -1,0 +1,167 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { MediaPreview } from '@/components/ui';
+import { Upload, X, Music, FileText, Loader2, AlertCircle } from 'lucide-react';
+
+type UploadKind = 'image' | 'audio' | 'video' | 'file' | 'media';
+
+export interface MediaUploadFieldProps {
+  label: string;
+  value?: string; // currently-selected media id
+  previewUrl?: string; // known preview url for an already-selected media item (e.g. when editing)
+  mediaType?: string;
+  onChange: (mediaId: string, mediaUrl?: string, mediaType?: string) => void;
+  accept?: string; // e.g. 'image/*', 'audio/*'
+  kind?: UploadKind;
+  helpText?: string;
+}
+
+function getUploadKind(mediaType: string | undefined, fallback: UploadKind): UploadKind {
+  if (mediaType === 'IMAGE' || mediaType?.startsWith('image/')) return 'image';
+  if (mediaType === 'AUDIO' || mediaType?.startsWith('audio/')) return 'audio';
+  if (mediaType === 'VIDEO' || mediaType?.startsWith('video/')) return 'video';
+  return fallback === 'media' ? 'file' : fallback;
+}
+
+/**
+ * Uploads a file to /api/media as soon as it's chosen and stores the
+ * resulting media id — replacing the previous pattern across every admin
+ * "add" form, where these fields were plain text boxes and the admin had to
+ * upload separately in the Media Library, find the id, and paste it in by
+ * hand. There was no actual upload button anywhere in that flow.
+ */
+export function MediaUploadField({
+  label,
+  value,
+  previewUrl: initialPreviewUrl,
+  mediaType: initialMediaType,
+  onChange,
+  accept = 'image/*',
+  kind = 'image',
+  helpText,
+}: MediaUploadFieldProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | undefined>(initialPreviewUrl);
+  const [previewKind, setPreviewKind] = useState<UploadKind>(getUploadKind(initialMediaType, kind));
+  const [fileName, setFileName] = useState<string | null>(null);
+
+  useEffect(() => {
+    setPreviewUrl(initialPreviewUrl);
+    setPreviewKind(getUploadKind(initialMediaType, kind));
+  }, [initialPreviewUrl, initialMediaType, kind]);
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError(null);
+    setNotice(null);
+    setIsUploading(true);
+    setFileName(file.name);
+    setPreviewKind(getUploadKind(file.type, kind));
+
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('isPublic', 'true');
+
+      const res = await fetch('/api/media', { method: 'POST', body: formData });
+      const data = await res.json();
+
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Upload failed');
+      }
+
+      const selectedMediaType = data.data.mediaType || file.type;
+      onChange(data.data.id, data.data.url, selectedMediaType);
+      if (file.type.startsWith('image/') || file.type.startsWith('video/')) {
+        setPreviewUrl(data.data.url);
+      }
+      if (data.reused) setNotice('Loaded.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Upload failed. Please try again.');
+    } finally {
+      setIsUploading(false);
+      if (inputRef.current) inputRef.current.value = '';
+    }
+  };
+
+  const handleClear = () => {
+    onChange('', undefined, undefined);
+    setPreviewUrl(undefined);
+    setPreviewKind(getUploadKind(undefined, kind));
+    setFileName(null);
+    setError(null);
+    setNotice(null);
+  };
+
+  const hasValue = Boolean(value);
+  const hasVisualPreview = Boolean(previewUrl && (previewKind === 'image' || previewKind === 'video'));
+
+  return (
+    <div className="space-y-2">
+      <label className="text-ink/70 text-xs font-display uppercase tracking-wider block">{label}</label>
+
+      {hasVisualPreview && previewUrl ? (
+        <div className="relative w-32 h-32 border-2 border-ink overflow-hidden group">
+          <MediaPreview
+            media={{
+              url: previewUrl,
+              mediaType: previewKind === 'video' ? 'VIDEO' : 'IMAGE',
+            }}
+            alt={label}
+            controls={previewKind === 'video'}
+          />
+          <button
+            type="button"
+            onClick={handleClear}
+            className="absolute top-1 right-1 w-6 h-6 bg-ink/80 text-paper-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+            aria-label={`Remove ${label}`}
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      ) : hasValue ? (
+        <div className="flex items-center gap-3 p-3 border border-ink/25 bg-paper-white">
+          {previewKind === 'audio' ? <Music className="w-5 h-5 text-ballpoint shrink-0" /> : <FileText className="w-5 h-5 text-ballpoint shrink-0" />}
+          <span className="text-ink text-sm truncate flex-1">{fileName || 'File uploaded'}</span>
+          <button type="button" onClick={handleClear} className="text-ink/40 hover:text-stamp transition-colors" aria-label={`Remove ${label}`}>
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          disabled={isUploading}
+          className="w-full flex flex-col items-center justify-center gap-2 p-6 border-2 border-dashed border-ink/25 hover:border-ballpoint hover:bg-ballpoint-light transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          {isUploading ? (
+            <>
+              <Loader2 className="w-6 h-6 text-ballpoint animate-spin" />
+              <span className="text-ink/60 text-sm">Uploading...</span>
+            </>
+          ) : (
+            <>
+              <Upload className="w-6 h-6 text-ballpoint" />
+              <span className="text-ink/70 text-sm font-medium">Click to upload {label.toLowerCase()}</span>
+            </>
+          )}
+        </button>
+      )}
+
+      <input ref={inputRef} type="file" accept={accept} onChange={handleFileChange} className="hidden" />
+
+      {error && (
+        <p className="text-stamp text-xs flex items-center gap-1">
+          <AlertCircle className="w-3.5 h-3.5" /> {error}
+        </p>
+      )}
+      {notice && !error && <p role="status" className="text-ballpoint text-xs">{notice}</p>}
+      {helpText && !error && !notice && <p className="text-ink/45 text-xs">{helpText}</p>}
+    </div>
+  );
+}

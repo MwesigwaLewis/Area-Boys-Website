@@ -1,0 +1,55 @@
+{
+  "name": "the-area-boys",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "type-check": "tsc --noEmit",
+    "docker:dev": "docker-compose -f docker-compose.dev.yml up -d",
+    "docker:dev:down": "docker-compose -f docker-compose.dev.yml down",
+    "docker:prod": "docker-compose up -d --build",
+    "docker:prod:down": "docker-compose down",
+    "docker:logs": "docker-compose logs -f"
+  },
+  "dependencies": {
+    "@next/third-parties": "15.5.24",
+    "@radix-ui/react-slot": "^1.1.0",
+    "@upstash/redis": "^1.34.2",
+    "@vercel/blob": "^0.24.0",
+    "bcryptjs": "^2.4.3",
+    "class-variance-authority": "^0.7.0",
+    "clsx": "^2.1.1",
+    "date-fns": "^3.6.0",
+    "framer-motion": "^11.3.20",
+    "lucide-react": "^0.400.0",
+    "next": "15.5.24",
+    "next-auth": "^5.0.0-beta.25",
+    "next-seo": "^6.5.0",
+    "react": "19.2.7",
+    "react-dom": "19.2.7",
+    "sharp": "^0.33.5",
+    "tailwind-merge": "^2.3.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/node": "22.20.1",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "^19.1.9",
+    "autoprefixer": "^10.4.20",
+    "eslint": "^9",
+    "eslint-config-next": "15.5.24",
+    "postcss": "^8.4.47",
+    "tailwindcss": "^3.4.14",
+    "ts-node": "^10.9.2",
+    "typescript": "5.9.3"
+  },
+  "engines": {
+    "node": ">=20.9.0 <27",
+    "npm": ">=10"
+  }
+}

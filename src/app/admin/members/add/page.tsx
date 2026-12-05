@@ -1,0 +1,420 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { useSession } from 'next-auth/react';
+import { useRouter } from 'next/navigation';
+import { Card, Button, Input, Label, Textarea, Select, SelectItem, Checkbox, Badge, PasswordInput } from '@/components/ui';
+import { MediaUploadField } from '@/components/forms';
+import { ArrowLeft, Save, X, User, Camera, AlertCircle } from 'lucide-react';
+
+export default function AdminAddMemberPage() {
+  const { data: session, status } = useSession();
+  const router = useRouter();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+
+  // Form state
+  const [formData, setFormData] = useState({
+    username: '',
+    email: '',
+    password: '',
+    displayName: '',
+    slug: '',
+    instrument: '',
+    role: '',
+    currentSchool: '',
+    biography: '',
+    personalDesc: '',
+    isPublic: true,
+    status: 'ACTIVE',
+    profilePhotoId: '',
+  });
+
+  // Check authentication
+  if (status === 'loading') {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-paper">
+        <div className="animate-pulse text-center">
+          <div className="stamp text-stamp text-sm w-16 h-16 mx-auto mb-4 flex items-center justify-center rounded-none">
+            <span className="font-display">AB</span>
+          </div>
+          <p className="text-ink/55">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (status === 'unauthenticated') {
+    router.push('/admin/login');
+    return null;
+  }
+
+  if (status === 'authenticated' && session?.user?.role !== 'ADMIN') {
+    router.push('/member/dashboard');
+    return null;
+  }
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+    const { name, value, type } = e.target;
+    const checked = (e.target as HTMLInputElement).checked;
+    setFormData((prev) => ({
+      ...prev,
+      [name]: type === 'checkbox' ? checked : value,
+    }));
+    setError(null);
+  };
+
+  const generateSlug = () => {
+    const slug = formData.displayName
+      .toLowerCase()
+      .replace(/[^a-z0-9\s-]/g, '')
+      .replace(/[\s_]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    setFormData((prev) => ({ ...prev, slug }));
+  };
+
+  const generatePassword = () => {
+    const password = Math.random().toString(36).substring(2, 12);
+    setFormData((prev) => ({ ...prev, password }));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSuccess(null);
+    setIsSubmitting(true);
+
+    // Validate required fields
+    if (!formData.username || !formData.displayName || !formData.password) {
+      setError('Username, display name, and password are required');
+      setIsSubmitting(false);
+      return;
+    }
+
+    try {
+      const response = await fetch('/api/members', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formData),
+      });
+
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.error || 'Failed to create member');
+      }
+
+      const data = await response.json();
+      setSuccess('Member created successfully!');
+      
+      // Clear form
+      setFormData({
+        username: '',
+        email: '',
+        password: '',
+        displayName: '',
+        slug: '',
+        instrument: '',
+        role: '',
+        currentSchool: '',
+        biography: '',
+        personalDesc: '',
+        isPublic: true,
+        status: 'ACTIVE',
+        profilePhotoId: '',
+      });
+
+      // Redirect to members list
+      setTimeout(() => {
+        router.push('/admin/members');
+      }, 2000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'An error occurred');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="py-10 px-4 md:px-8">
+        <div className="container mx-auto px-4">
+          {/* Back Button */}
+          <Button variant="glass" size="sm" asChild className="mb-8">
+            <Link href="/admin/members">
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Back to Members
+            </Link>
+          </Button>
+
+          <div className="grid gap-8 md:grid-cols-3">
+            {/* Sidebar */}
+            <div className="md:col-span-1">
+              <Card variant="glass" className="p-6 sticky top-24">
+                <div className="text-center">
+                  <div className="flex justify-center mb-4">
+                    <MediaUploadField
+                      label="Profile Photo"
+                      value={formData.profilePhotoId}
+                      onChange={(id) => setFormData((prev) => ({ ...prev, profilePhotoId: id }))}
+                      accept="image/*"
+                      kind="image"
+                    />
+                  </div>
+                  <h2 className="text-xl font-bold text-ink mb-2">Add New Member</h2>
+                  <p className="text-ink/55 text-sm">
+                    Create a new member account for The Area Boys
+                  </p>
+                </div>
+                
+                <div className="mt-6 pt-6 border-t border-ink/15">
+                  <h3 className="text-ink/80 text-sm mb-4">Quick Actions</h3>
+                  <div className="space-y-2">
+                    <Button
+                      variant="glass"
+                      onClick={generatePassword}
+                      className="w-full justify-start"
+                    >
+                      <Camera className="w-4 h-4 mr-3" />
+                      Generate Password
+                    </Button>
+                    <Button
+                      variant="glass"
+                      onClick={generateSlug}
+                      className="w-full justify-start"
+                    >
+                      <User className="w-4 h-4 mr-3" />
+                      Generate Slug
+                    </Button>
+                  </div>
+                </div>
+              </Card>
+            </div>
+
+            {/* Main Form */}
+            <div className="md:col-span-2">
+              <Card variant="glass" className="p-8">
+                <div className="flex items-center justify-between mb-6">
+                  <h1 className="text-2xl font-bold text-ink">Create Member</h1>
+                  <div className="flex gap-2">
+                    <Button variant="glass" onClick={() => router.push('/admin/members')}>
+                      <X className="w-4 h-4 mr-2" />
+                      Cancel
+                    </Button>
+                    <Button variant="default" onClick={handleSubmit} disabled={isSubmitting}>
+                      <Save className="w-4 h-4 mr-2" />
+                      {isSubmitting ? 'Creating...' : 'Create Member'}
+                    </Button>
+                  </div>
+                </div>
+
+                {error && (
+                  <div className="p-4 bg-destructive/10 border border-destructive/20 rounded-lg mb-6 flex items-center gap-2">
+                    <AlertCircle className="w-5 h-5 text-destructive flex-shrink-0" />
+                    <p className="text-destructive text-sm">{error}</p>
+                  </div>
+                )}
+
+                {success && (
+                  <div className="p-4 bg-green-500/10 border border-green-500/20 rounded-lg mb-6 flex items-center gap-2">
+                    <span className="text-2xl">✓</span>
+                    <p className="text-green-400 text-sm">{success}</p>
+                  </div>
+                )}
+
+                <form onSubmit={handleSubmit} className="space-y-6">
+                  {/* Account Information */}
+                  <div className="pb-6 border-b border-ink/15">
+                    <h2 className="text-lg font-semibold text-ink mb-4">Account Information</h2>
+                    
+                    <div className="grid gap-6 md:grid-cols-2">
+                      <div className="space-y-2">
+                        <Label htmlFor="username">Username *</Label>
+                        <Input
+                          id="username"
+                          name="username"
+                          value={formData.username}
+                          onChange={handleChange}
+                          placeholder="e.g., johndoe"
+                          required
+                        />
+                        <p className="text-ink/45 text-sm">3-30 characters, letters, numbers, underscores, hyphens</p>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="email">Email</Label>
+                        <Input
+                          id="email"
+                          name="email"
+                          type="email"
+                          value={formData.email}
+                          onChange={handleChange}
+                          placeholder="john@example.com"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-2 mt-4">
+                      <Label htmlFor="password">Password *</Label>
+                      <PasswordInput
+                        id="password"
+                        name="password"
+                        value={formData.password}
+                        onChange={handleChange}
+                        placeholder="Enter password"
+                        required
+                      />
+                      <p className="text-ink/45 text-sm">Minimum 8 characters</p>
+                    </div>
+                  </div>
+
+                  {/* Profile Information */}
+                  <div className="pb-6 border-b border-ink/15">
+                    <h2 className="text-lg font-semibold text-ink mb-4">Profile Information</h2>
+                    
+                    <div className="grid gap-6 md:grid-cols-2">
+                      <div className="space-y-2">
+                        <Label htmlFor="displayName">Display Name *</Label>
+                        <Input
+                          id="displayName"
+                          name="displayName"
+                          value={formData.displayName}
+                          onChange={handleChange}
+                          placeholder="John Doe"
+                          required
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="slug">Profile URL Slug *</Label>
+                        <Input
+                          id="slug"
+                          name="slug"
+                          value={formData.slug}
+                          onChange={handleChange}
+                          placeholder="john-doe"
+                          required
+                        />
+                        <p className="text-ink/45 text-sm">Lowercase letters, numbers, hyphens only</p>
+                      </div>
+                    </div>
+
+                    <div className="grid gap-6 md:grid-cols-2 mt-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="instrument">Instrument</Label>
+                        <Input
+                          id="instrument"
+                          name="instrument"
+                          value={formData.instrument}
+                          onChange={handleChange}
+                          placeholder="e.g., Guitar, Drums, Vocals"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="role">Role</Label>
+                        <Input
+                          id="role"
+                          name="role"
+                          value={formData.role}
+                          onChange={handleChange}
+                          placeholder="e.g., Lead Guitarist, Vocalist"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-2 mt-4">
+                      <Label htmlFor="currentSchool">Current School/Institution</Label>
+                      <Input
+                        id="currentSchool"
+                        name="currentSchool"
+                        value={formData.currentSchool}
+                        onChange={handleChange}
+                        placeholder="Where the member is currently studying"
+                      />
+                    </div>
+                  </div>
+
+                  {/* About */}
+                  <div className="pb-6 border-b border-ink/15">
+                    <h2 className="text-lg font-semibold text-ink mb-4">About</h2>
+                    
+                    <div className="space-y-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="biography">Biography</Label>
+                        <Textarea
+                          id="biography"
+                          name="biography"
+                          value={formData.biography}
+                          onChange={handleChange}
+                          placeholder="Tell us about this member's musical journey..."
+                          rows={5}
+                        />
+                        <p className="text-ink/45 text-sm">Max 5000 characters</p>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="personalDesc">In Their Words (Public Note)</Label>
+                        <Textarea
+                          id="personalDesc"
+                          name="personalDesc"
+                          value={formData.personalDesc}
+                          onChange={handleChange}
+                          placeholder="A short message, thought, or words of inspiration"
+                          rows={3}
+                          maxLength={1000}
+                        />
+                        <p className="text-ink/45 text-sm">Max 1000 characters</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Settings */}
+                  <div>
+                    <h2 className="text-lg font-semibold text-ink mb-4">Settings</h2>
+                    
+                    <div className="grid gap-6 md:grid-cols-2">
+                      <div className="space-y-2">
+                        <Label htmlFor="status">Status</Label>
+                        <Select
+                          id="status"
+                          name="status"
+                          value={formData.status}
+                          onChange={handleChange}
+                        >
+                          <SelectItem value="ACTIVE">Active</SelectItem>
+                          <SelectItem value="INACTIVE">Inactive</SelectItem>
+                          <SelectItem value="PENDING">Pending</SelectItem>
+                          <SelectItem value="SUSPENDED">Suspended</SelectItem>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="isPublic">Profile Visibility</Label>
+                        <Select
+                          id="isPublic"
+                          name="isPublic"
+                          value={formData.isPublic ? 'true' : 'false'}
+                          onChange={(e) => setFormData({...formData, isPublic: e.target.value === 'true'})}
+                        >
+                          <SelectItem value="true">Public - Visible to everyone</SelectItem>
+                          <SelectItem value="false">Private - Only visible to site staff</SelectItem>
+                        </Select>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Submit */}
+                  <div className="flex gap-2 pt-6">
+                    <Button variant="glass" onClick={() => router.push('/admin/members')}>
+                      <X className="w-4 h-4 mr-2" />
+                      Cancel
+                    </Button>
+                    <Button variant="default" type="submit" disabled={isSubmitting}>
+                      <Save className="w-4 h-4 mr-2" />
+                      {isSubmitting ? 'Creating...' : 'Create Member'}
+                    </Button>
+                  </div>
+                </form>
+              </Card>
+            </div>
+          </div>
+        </div>
+      </div>
+  );
+}
