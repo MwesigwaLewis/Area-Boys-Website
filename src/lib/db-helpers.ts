@@ -216,7 +216,8 @@ export async function deleteMember(memberId: string) {
 // ============================================
 
 // Import navigation storage (we'll create a simple implementation)
-import { createGenericStorage, Navigation, NavigationItem } from './storage';
+import { createGenericStorage, type Navigation, type NavigationItem } from './storage';
+import type { NavigationWithItems } from './navigation-types';
 
 const navigationStorage = createGenericStorage<Navigation>('navigation', ['name']);
 const navigationItemStorage = createGenericStorage<NavigationItem>('navigationItem', ['navigationId']);
@@ -224,7 +225,7 @@ const navigationItemStorage = createGenericStorage<NavigationItem>('navigationIt
 /**
  * Get navigation by name (e.g., 'main', 'footer')
  */
-export async function getNavigation(name: string) {
+export async function getNavigation(name: string): Promise<NavigationWithItems | null> {
   const navigation = await navigationStorage.findByIndex('name', name);
   if (!navigation) return null;
   
@@ -634,13 +635,14 @@ async function enrichMember(member: AnyRecord, include: AnyRecord = {}): Promise
       'email',
       'role',
       'isActive',
+      'canUploadMemories',
       'lastLogin',
       'createdAt',
       'updatedAt',
     ];
     const selectedFields = include.user.select
       ? safeUserFields.filter((field) => include.user.select[field])
-      : safeUserFields;
+      : safeUserFields.filter((field) => field !== 'canUploadMemories');
     out.user = user
       ? viewRecord(
           Object.fromEntries(
@@ -955,13 +957,53 @@ export const db: any = {
   ),
   activityLog: makeCollection(() => activityLogStorage.list(), async (item) => viewRecord(item), activityLogStorage),
   navigation: {
-    async findMany() { return []; },
-    async findUnique() { return null; },
-    async create() { throw new Error('Navigation storage is not implemented'); },
-    async update() { throw new Error('Navigation storage is not implemented'); },
-    async delete() { throw new Error('Navigation storage is not implemented'); },
-    async count() { return 0; },
+    ...makeCollection(
+      () => navigationStorage.list(),
+      async (item, include = {}) => {
+        const out = viewRecord(item);
+        if (include.items) {
+          const allItems = await navigationItemStorage.list();
+          const where = include.items.where || {};
+          let items = allItems.filter((navigationItem) =>
+            navigationItem.navigationId === item.id &&
+            Object.entries(where).every(([key, value]) =>
+              key === 'parentId' && value === null
+                ? !navigationItem.parentId
+                : matchesWhere(navigationItem, { [key]: value })
+            )
+          );
+          items = applyOrder(items, include.items.orderBy);
+          out.items = await Promise.all(items.map(async (navigationItem) => {
+            const itemView = viewRecord(navigationItem);
+            if (include.items.include?.children) {
+              let children = allItems.filter((child) =>
+                child.parentId === navigationItem.id &&
+                matchesWhere(child, include.items.include.children.where || {})
+              );
+              children = applyOrder(children, include.items.include.children.orderBy);
+              itemView.children = children.map(viewRecord);
+            }
+            if (include.items.include?.featureToggle) {
+              const featureToggle = navigationItem.featureToggleId
+                ? await featureToggleStorage.findById(navigationItem.featureToggleId)
+                : null;
+              itemView.featureToggle = featureToggle ? viewRecord(featureToggle) : null;
+            }
+            return itemView;
+          }));
+        }
+        return out;
+      },
+      navigationStorage,
+      'navigation'
+    ),
   },
+  navigationItem: makeCollection(
+    () => navigationItemStorage.list(),
+    async (item) => viewRecord(item),
+    navigationItemStorage,
+    'navigation-item'
+  ),
   heroSection: {
     async findFirst(args: AnyRecord = {}) {
       if (args.publicCache) return cachedPublicHero(JSON.stringify(args));

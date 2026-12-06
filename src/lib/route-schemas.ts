@@ -85,6 +85,8 @@ export const CreateMemorySchema = z.object({
   isFeatured: z.boolean().default(false),
   isPublic: z.boolean().default(true),
   mainImageId: z.string().optional(),
+  imagePositionX: z.number().int().min(0).max(100).default(50),
+  imagePositionY: z.number().int().min(0).max(100).default(50),
   memberIds: z.array(z.string()).optional(),
   songIds: z.array(z.string()).optional(),
 });

@@ -30,7 +30,7 @@ export async function GET(
       include: {
         user: {
           select: isAdminUser
-            ? { id: true, username: true, email: true, role: true }
+            ? { id: true, username: true, email: true, role: true, canUploadMemories: true }
             : { id: true, username: true },
         },
         profilePhoto: isAdminUser || featureFlags.member_photos,
@@ -68,15 +68,15 @@ export async function GET(
       }
     }
     
+    const storedUser = isAdminUser ? await userStorage.findById(member.userId) : null;
     const responseMember = isAdminUser
       ? {
           ...member,
           user: member.user
             ? {
                 ...member.user,
-                hasInitialPassword: Boolean(
-                  (await userStorage.findById(member.userId))?.initialPasswordHash
-                ),
+                canUploadMemories: storedUser?.canUploadMemories !== false,
+                hasInitialPassword: Boolean(storedUser?.initialPasswordHash),
               }
             : member.user,
         }
@@ -133,6 +133,26 @@ export async function PUT(
     }
     
     const body = await request.json();
+    const permissionUpdate = z.object({
+      canUploadMemories: z.boolean().optional(),
+    }).safeParse(body);
+    if (!permissionUpdate.success) {
+      return NextResponse.json(
+        { success: false, error: permissionUpdate.error.errors[0].message },
+        { status: 400 }
+      );
+    }
+    const hasPermissionUpdate = body !== null
+      && typeof body === 'object'
+      && !Array.isArray(body)
+      && Object.prototype.hasOwnProperty.call(body, 'canUploadMemories');
+    if (hasPermissionUpdate && session.user.role !== 'ADMIN') {
+      return NextResponse.json(
+        { success: false, error: ERROR_MESSAGES.AUTH.UNAUTHORIZED },
+        { status: 403 }
+      );
+    }
+
     const validatedData = UpdateMemberSchema.parse(body);
 
     if (validatedData.status !== undefined && session.user.role !== 'ADMIN') {
@@ -185,6 +205,15 @@ export async function PUT(
       updatedMember = refreshedMember;
     }
 
+    if (hasPermissionUpdate) {
+      const permissionUpdatedUser = await userStorage.update(member.userId, {
+        canUploadMemories: permissionUpdate.data.canUploadMemories,
+      });
+      if (!permissionUpdatedUser) {
+        throw new Error('Member account was not found while updating memory upload permission');
+      }
+    }
+
     const updatedUser = updatedMember.user
       ? await userStorage.findById(member.userId)
       : null;
@@ -195,6 +224,7 @@ export async function PUT(
           email: updatedMember.user.email,
           role: updatedMember.user.role,
           isActive: updatedMember.user.isActive,
+          canUploadMemories: updatedUser?.canUploadMemories !== false,
           hasInitialPassword: Boolean(updatedUser?.initialPasswordHash),
         }
       : updatedMember.user;

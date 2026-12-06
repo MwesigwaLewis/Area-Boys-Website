@@ -64,6 +64,7 @@ async function MemoryPageContent({ slug }: { slug: string }) {
                     alt={memory.mainImage.altText || memory.title}
                     controls
                     priority
+                    objectPosition={`${memory.imagePositionX ?? 50}% ${memory.imagePositionY ?? 50}%`}
                   />
                 ) : (
                   <div className="w-full h-full bg-ballpoint-light flex items-center justify-center">

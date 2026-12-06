@@ -31,6 +31,8 @@ async function MemoriesPageContent() {
         description: m.description || undefined,
         date: m.date || undefined,
         location: m.location || undefined,
+        imagePositionX: m.imagePositionX ?? 50,
+        imagePositionY: m.imagePositionY ?? 50,
         mainImage: m.mainImage || undefined,
         isFeatured: m.isFeatured,
         isPublic: m.isPublic,

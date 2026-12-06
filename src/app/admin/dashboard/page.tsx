@@ -14,6 +14,9 @@ import {
   FileText,
   Settings,
   Disc3,
+  BookOpen,
+  Link2,
+  MessageSquareText,
   ChevronRight,
   Plus,
   Edit,
@@ -228,9 +231,14 @@ export default function AdminDashboardPage() {
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             <QuickActionCard icon={Users} title="Add Member" href="/admin/members/add" description="Add a new member to the band" />
             <QuickActionCard icon={Music} title="Add Song" href="/admin/content/songs/add" description="Upload a new song" />
+            <QuickActionCard icon={Disc3} title="Add Album" href="/admin/content/albums/add" description="Create an album and add its artwork" />
             <QuickActionCard icon={ImageIcon} title="Add Memory" href="/admin/content/memories/add" description="Create a new memory" />
             <QuickActionCard icon={Calendar} title="Add Event" href="/admin/content/events/add" description="Schedule a new event" />
             <QuickActionCard icon={FileText} title="Add Update" href="/admin/content/updates/add" description="Post a news update" />
+            <QuickActionCard icon={BookOpen} title="Edit Story" href="/admin/content/story" description="Update the story and timeline" />
+            <QuickActionCard icon={ImageIcon} title="Edit Homepage Hero" href="/admin/settings/hero" description="Change the homepage hero image and visibility" />
+            <QuickActionCard icon={Link2} title="Edit Navigation" href="/admin/settings/navigation" description="Manage the main and footer links" />
+            <QuickActionCard icon={MessageSquareText} title="Moderate Guestbook" href="/admin/guestbook" description="Approve messages and reply to visitors" />
             <QuickActionCard icon={Settings} title="Site Settings" href="/admin/settings" description="Configure website settings" />
           </div>
         </div>

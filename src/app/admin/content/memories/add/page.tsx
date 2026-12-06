@@ -6,6 +6,7 @@ import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { Card, Button, Input, Label, Textarea, Select, SelectItem, Checkbox, LoadingScreen } from '@/components/ui';
 import { MediaUploadField } from '@/components/forms';
+import { ImagePositionPicker } from '@/components/forms/ImagePositionPicker';
 import { ArrowLeft, Save, X, Image as ImageIcon, Calendar, MapPin, Camera, AlertCircle } from 'lucide-react';
 
 export default function AdminAddMemoryPage() {
@@ -31,6 +32,8 @@ export default function AdminAddMemoryPage() {
     isFeatured: false,
     isPublic: true,
     mainImageId: '',
+    imagePositionX: 50,
+    imagePositionY: 50,
     memberIds: [] as string[],
     songIds: [] as string[],
   });
@@ -63,6 +66,8 @@ export default function AdminAddMemoryPage() {
           ...previous,
           mainImageId: result.data.id,
           isPublic: false,
+          imagePositionX: 50,
+          imagePositionY: 50,
         }));
       } catch (loadError) {
         if (isCurrent) {
@@ -161,9 +166,12 @@ export default function AdminAddMemoryPage() {
         isFeatured: false,
         isPublic: true,
         mainImageId: '',
+        imagePositionX: 50,
+        imagePositionY: 50,
         memberIds: [],
         songIds: [],
       });
+      setSelectedMedia(null);
 
       // Redirect to memories list
       setTimeout(() => {
@@ -340,11 +348,34 @@ export default function AdminAddMemoryPage() {
                       value={formData.mainImageId}
                       previewUrl={selectedMedia?.url}
                       mediaType={selectedMedia?.mediaType}
-                      onChange={(id) => setFormData((prev) => ({ ...prev, mainImageId: id }))}
+                      onChange={(id, url, mediaType) => {
+                        setFormData((prev) => ({
+                          ...prev,
+                          mainImageId: id,
+                          imagePositionX: 50,
+                          imagePositionY: 50,
+                        }));
+                        setSelectedMedia(id && url ? { id, url, mediaType: mediaType || 'IMAGE' } : null);
+                      }}
                       accept="image/*,video/mp4,video/webm"
                       kind="media"
                       helpText="Select or upload a photo or video. New memories start private so you can choose whether to publish them."
                     />
+                    {selectedMedia && selectedMedia.mediaType !== 'VIDEO' && (
+                      <div className="mt-5">
+                        <ImagePositionPicker
+                          src={selectedMedia.url}
+                          alt="Preview of the memory image framing"
+                          x={formData.imagePositionX}
+                          y={formData.imagePositionY}
+                          onChange={(imagePositionX, imagePositionY) => setFormData((previous) => ({
+                            ...previous,
+                            imagePositionX,
+                            imagePositionY,
+                          }))}
+                        />
+                      </div>
+                    )}
                   </div>
 
                   {/* Related Content */}

@@ -8,6 +8,7 @@ import type { HeroSection } from '@/lib/storage';
 
 interface HeroSectionProps {
   hero: HeroSection & {
+    backgroundImage?: { url?: string } | null;
     featuredMembers?: Array<{
       id: string;
       displayName: string;
@@ -23,14 +24,17 @@ interface HeroSectionProps {
 }
 
 export default function HeroSection({ hero, siteSettings, featureFlags }: HeroSectionProps) {
+  const backgroundImageUrl = hero.backgroundImage?.url
+    || (hero.backgroundImageId ? `/uploads/${hero.backgroundImageId}` : undefined);
+
   return (
     <section className="relative ruled-page pt-32 pb-20 md:pt-40 md:pb-28 overflow-hidden">
-      {hero.backgroundImageId && (
+      {backgroundImageUrl && (
         <>
           <div
             className="absolute inset-0 opacity-[0.14]"
             style={{
-              backgroundImage: `url(/uploads/${hero.backgroundImageId})`,
+              backgroundImage: `url("${backgroundImageUrl}")`,
               backgroundSize: 'cover',
               backgroundPosition: 'center',
             }}

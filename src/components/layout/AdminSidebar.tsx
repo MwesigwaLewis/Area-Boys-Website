@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { useSession, signOut } from 'next-auth/react';
 import { cn } from '@/lib/utils';
@@ -12,9 +13,12 @@ import {
   Image as ImageIcon,
   Calendar,
   FileText,
+  BookOpen,
   Settings,
   ToggleLeft,
   Search,
+  Link2,
+  MessageSquareText,
   LogOut,
   Menu,
   X,
@@ -35,6 +39,8 @@ const NAV_SECTIONS = [
       { href: '/admin/content/memories', label: 'Memories', icon: ImageIcon },
       { href: '/admin/content/events', label: 'Events', icon: Calendar },
       { href: '/admin/content/updates', label: 'Updates', icon: FileText },
+      { href: '/admin/content/story', label: 'Story', icon: BookOpen },
+      { href: '/admin/guestbook', label: 'Guestbook', icon: MessageSquareText },
     ],
   },
   {
@@ -48,6 +54,8 @@ const NAV_SECTIONS = [
     label: 'Configuration',
     items: [
       { href: '/admin/settings', label: 'Site Settings', icon: Settings },
+      { href: '/admin/settings/hero', label: 'Homepage Hero', icon: ImageIcon },
+      { href: '/admin/settings/navigation', label: 'Navigation', icon: Link2 },
       { href: '/admin/settings/features', label: 'Feature Toggles', icon: ToggleLeft },
       { href: '/admin/settings/seo', label: 'SEO Settings', icon: Search },
     ],
@@ -78,9 +86,13 @@ export function AdminSidebar() {
       {/* Brand */}
       <div className="p-5 border-b-2 border-ink">
         <Link href="/admin/dashboard" className="flex items-center gap-3">
-          <div className="stamp text-stamp text-xs w-10 h-10 items-center justify-center rounded-none shrink-0">
-            AB
-          </div>
+          <Image
+            src="/logo.png"
+            alt="The Area Boys"
+            width={1080}
+            height={589}
+            className="h-10 w-[72px] shrink-0 object-contain"
+          />
           <div className="leading-tight min-w-0">
             <p className="font-display uppercase text-ink text-sm tracking-wide">The Register</p>
             <p className="hand text-ballpoint text-base -mt-1">staff desk</p>
@@ -154,7 +166,13 @@ export function AdminSidebar() {
       {/* Mobile top bar */}
       <div className="lg:hidden sticky top-0 z-40 bg-paper-light border-b-2 border-ink flex items-center justify-between px-4 h-14">
         <Link href="/admin/dashboard" className="flex items-center gap-2">
-          <div className="stamp text-stamp text-[0.6rem] w-8 h-8 items-center justify-center rounded-none">AB</div>
+          <Image
+            src="/logo.png"
+            alt="The Area Boys"
+            width={1080}
+            height={589}
+            className="h-8 w-12 shrink-0 object-contain"
+          />
           <span className="font-display uppercase text-ink text-sm">The Register</span>
         </Link>
         <button

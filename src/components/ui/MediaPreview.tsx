@@ -18,6 +18,7 @@ interface MediaPreviewProps {
   preload?: 'none' | 'metadata' | 'auto';
   priority?: boolean;
   sizes?: string;
+  objectPosition?: string;
 }
 
 export function MediaPreview({
@@ -29,6 +30,7 @@ export function MediaPreview({
   preload = 'metadata',
   priority = false,
   sizes,
+  objectPosition,
 }: MediaPreviewProps) {
   const isVideo = media.mediaType === 'VIDEO' || media.mimeType?.startsWith('video/');
 
@@ -43,6 +45,7 @@ export function MediaPreview({
         preload={preload}
         aria-label={alt}
         className={cn('w-full h-full object-contain', className)}
+        style={objectPosition ? { objectPosition } : undefined}
       />
     );
   }
@@ -55,6 +58,7 @@ export function MediaPreview({
       sizes={sizes}
       priority={priority}
       className={cn('object-cover', className)}
+      style={objectPosition ? { objectPosition } : undefined}
     />
   );
 }

@@ -48,18 +48,21 @@ async function HomePageContent() {
   return (
     <>
       {/* Hero Section */}
-      <HeroSection
-        hero={{
-          ...heroSection,
-          backgroundImageId: heroSection?.backgroundImageId,
-          featuredMembers,
-        }}
-        siteSettings={siteSettings ? {
-          siteName: siteSettings.siteName,
-          siteTagline: siteSettings.siteTagline,
-        } : undefined}
-        featureFlags={featureFlags}
-      />
+      {heroSection?.isActive !== false && (
+        <HeroSection
+          hero={{
+            ...heroSection,
+            backgroundImageId: heroSection?.backgroundImageId,
+            backgroundImage: heroSection?.backgroundImage,
+            featuredMembers,
+          }}
+          siteSettings={siteSettings ? {
+            siteName: siteSettings.siteName,
+            siteTagline: siteSettings.siteTagline,
+          } : undefined}
+          featureFlags={featureFlags}
+        />
+      )}
 
       {/* Group Photo */}
       {featureFlags.band && featureFlags.member_profiles && featureFlags.member_photos && <GroupPhotoSection />}

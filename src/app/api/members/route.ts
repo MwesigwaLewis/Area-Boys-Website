@@ -61,25 +61,90 @@ export async function GET() {
     }
     
     // Admin endpoint - return all members
-    const members = await storage.memberProfile.findMany({
-      include: {
-        user: {
-          select: { id: true, username: true, email: true, role: true, isActive: true },
+    const [members, users] = await Promise.all([
+      storage.memberProfile.findMany({
+        include: {
+          user: {
+            select: { id: true, username: true, email: true, role: true, isActive: true, canUploadMemories: true },
+          },
+          profilePhoto: true,
+          socialMedia: true,
         },
-        profilePhoto: true,
-        socialMedia: true,
-      },
-      orderBy: [{ featured: 'desc' }, { orderIndex: 'asc' }, { displayName: 'asc' }],
-    });
+        orderBy: [{ featured: 'desc' }, { orderIndex: 'asc' }, { displayName: 'asc' }],
+      }),
+      userStorage.list(),
+    ]);
+
+    const linkedUserIds = new Set(members.map((member: { userId: string }) => member.userId));
+    const unlinkedAccounts = users
+      .filter((user) => user.role === 'MEMBER' && !linkedUserIds.has(user.id))
+      .map((user) => ({
+        id: user.id,
+        username: user.username,
+        email: user.email,
+        canUploadMemories: user.canUploadMemories !== false,
+      }));
     
     return NextResponse.json({
       success: true,
       data: members,
+      unlinkedAccounts,
     });
   } catch (error) {
     console.error('Error fetching members:', error);
     return NextResponse.json(
       { success: false, error: ERROR_MESSAGES.NOT_FOUND.MEMBER },
+      { status: 500 }
+    );
+  }
+}
+
+// PATCH /api/members - Update memory upload permission for an unlinked member account
+export async function PATCH(request: NextRequest) {
+  try {
+    const session = await auth();
+    if (!session?.user || session.user.role !== 'ADMIN') {
+      return NextResponse.json(
+        { success: false, error: ERROR_MESSAGES.AUTH.UNAUTHORIZED },
+        { status: 403 }
+      );
+    }
+
+    const body = z.object({
+      userId: z.string().min(1),
+      canUploadMemories: z.boolean(),
+    }).parse(await request.json());
+    const user = await userStorage.findById(body.userId);
+    if (!user || user.role !== 'MEMBER') {
+      return NextResponse.json(
+        { success: false, error: ERROR_MESSAGES.NOT_FOUND.MEMBER },
+        { status: 404 }
+      );
+    }
+
+    const updatedUser = await userStorage.update(user.id, {
+      canUploadMemories: body.canUploadMemories,
+    });
+    if (!updatedUser) throw new Error('Member account was not found while updating memory upload permission');
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        id: updatedUser.id,
+        username: updatedUser.username,
+        canUploadMemories: updatedUser.canUploadMemories !== false,
+      },
+    });
+  } catch (error) {
+    console.error('Error updating unlinked member upload permission:', error);
+    if (error instanceof z.ZodError) {
+      return NextResponse.json(
+        { success: false, error: error.errors[0].message },
+        { status: 400 }
+      );
+    }
+    return NextResponse.json(
+      { success: false, error: 'Failed to update memory upload permission' },
       { status: 500 }
     );
   }

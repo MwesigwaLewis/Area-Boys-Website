@@ -3,9 +3,22 @@
 // create the first admin account in production either (see the note in the
 // final report); this replicates what a manual bootstrap script would do.
 import bcrypt from 'bcryptjs';
-import { userStorage, memberStorage, siteSettingsStorage } from '../src/lib/storage/redis';
 
 async function seed() {
+  const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
+  if (process.env.ALLOW_TEST_SEED !== 'true') {
+    throw new Error('Refusing to seed: set ALLOW_TEST_SEED=true for local test data only.');
+  }
+  if (!redisUrl) {
+    throw new Error('UPSTASH_REDIS_REST_URL must point to the local mock Redis server.');
+  }
+
+  const hostname = new URL(redisUrl).hostname.replace(/^\[|\]$/g, '');
+  if (!['localhost', '127.0.0.1', '::1'].includes(hostname)) {
+    throw new Error('Refusing to seed a non-local Redis endpoint.');
+  }
+
+  const { userStorage, memberStorage, siteSettingsStorage } = await import('../src/lib/storage/redis');
   await siteSettingsStorage.upsert({});
 
   const adminPasswordHash = await bcrypt.hash('AdminPass123!', 12);
@@ -43,10 +56,12 @@ async function seed() {
     role: 'Lead Guitarist',
     currentSchool: 'Makerere University',
     biography: 'Been playing guitar since S2. Still can\'t read music, but the ear works fine.',
+    featured: false,
     isPublic: true,
     status: 'ACTIVE',
+    orderIndex: 0,
     socialLinks: {},
-  } as any);
+  });
   console.log('Created member user WITH linked profile:', linkedMemberUser.id, linkedMemberUser.username, '-> profile', profile.id);
 
   console.log('\n--- Seed complete ---');

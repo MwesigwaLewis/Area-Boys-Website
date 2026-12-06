@@ -1,33 +1,30 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth, isAdmin } from '@/lib/auth';
-import { mediaStorage, storyStorage, memberStorage, userStorage, siteSettingsStorage, featureToggleStorage, eventStorage, songStorage, albumStorage, memoryStorage, updateStorage, updateCategoryStorage, guestbookStorage, timelineStorage } from '@/lib/storage';
-import { z } from 'zod';
-import { ERROR_MESSAGES, SUCCESS_MESSAGES } from '@/lib/constants';
+import { auth } from '@/lib/auth';
+import { ERROR_MESSAGES } from '@/lib/constants';
 import storage from '@/lib/db-helpers';
-
-// Schema for creating navigation
-const CreateNavigationSchema = z.object({
-  name: z.string().min(1).max(50),
-  label: z.string().min(1).max(100),
-  isActive: z.boolean().default(true),
-  orderIndex: z.number().default(0),
-});
-
-// Schema for creating navigation item
-const CreateNavigationItemSchema = z.object({
-  navigationId: z.string(),
-  label: z.string().min(1).max(100),
-  path: z.string().min(1).max(500),
-  isExternal: z.boolean().default(false),
-  isActive: z.boolean().default(true),
-  orderIndex: z.number().default(0),
-  parentId: z.string().optional(),
-  featureToggleId: z.string().optional(),
-});
+import { CreateNavigationSchema } from '@/lib/navigation-schemas';
 
 // GET /api/navigation - Get all navigation menus
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
+    const session = await auth();
+    if (session?.user?.role === 'ADMIN') {
+      const navigations = await storage.navigation.findMany({
+        orderBy: { orderIndex: 'asc' },
+      });
+      const items = await storage.navigationItem.findMany({
+        orderBy: { orderIndex: 'asc' },
+      });
+
+      return NextResponse.json({
+        success: true,
+        data: navigations.map((navigation: { id: string }) => ({
+          ...navigation,
+          items: items.filter((item: { navigationId: string }) => item.navigationId === navigation.id),
+        })),
+      });
+    }
+
     const navigations = await storage.navigation.findMany({
       where: { isActive: true },
       include: {
@@ -71,8 +68,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const body = await request.json();
-    const validatedData = CreateNavigationSchema.parse(body);
+    const body: unknown = await request.json().catch(() => undefined);
+    const parsed = CreateNavigationSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, error: parsed.error.issues[0]?.message || 'Invalid navigation menu.' },
+        { status: 400 }
+      );
+    }
+    const validatedData = parsed.data;
 
     // Check if navigation with this name already exists
     const existingNavigation = await storage.navigation.findUnique({
@@ -91,19 +95,12 @@ export async function POST(request: NextRequest) {
       include: { items: true },
     });
 
-    return NextResponse.json({
-      success: true,
-      data: navigation,
-      message: 'Navigation created successfully',
-    });
+    return NextResponse.json(
+      { success: true, data: navigation, message: 'Navigation created successfully' },
+      { status: 201 }
+    );
   } catch (error) {
     console.error('Error creating navigation:', error);
-    if (error instanceof z.ZodError) {
-      return NextResponse.json(
-        { success: false, error: error.errors[0].message },
-        { status: 400 }
-      );
-    }
     return NextResponse.json(
       { success: false, error: 'Failed to create navigation' },
       { status: 500 }

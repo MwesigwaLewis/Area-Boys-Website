@@ -4,7 +4,7 @@ import { use, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
-import { Card, Button, Input, Label, PasswordInput, Textarea, Select, SelectItem, Badge, LoadingScreen } from '@/components/ui';
+import { Card, Button, Checkbox, Input, Label, PasswordInput, Textarea, Select, SelectItem, Badge, LoadingScreen } from '@/components/ui';
 import { MediaUploadField } from '@/components/forms';
 import { ArrowLeft, Save, X, User, AlertCircle } from 'lucide-react';
 
@@ -32,6 +32,7 @@ export default function AdminEditMemberPage({ params }: { params: Promise<{ id: 
     isPublic: true,
     status: 'ACTIVE',
     profilePhotoId: '',
+    canUploadMemories: true,
   });
 
   useEffect(() => {
@@ -62,6 +63,7 @@ export default function AdminEditMemberPage({ params }: { params: Promise<{ id: 
           isPublic: data.data.isPublic || true,
           status: data.data.status || 'ACTIVE',
           profilePhotoId: data.data.profilePhotoId || '',
+          canUploadMemories: data.data.user?.canUploadMemories !== false,
         });
       } else {
         router.push('/admin/members');
@@ -459,6 +461,20 @@ export default function AdminEditMemberPage({ params }: { params: Promise<{ id: 
                           <SelectItem value="false">Private - Only visible to site staff</SelectItem>
                         </Select>
                       </div>
+                    </div>
+                    <div className="mt-5">
+                      <label htmlFor="canUploadMemories" className="flex items-center gap-2 text-sm text-ink">
+                        <Checkbox
+                          id="canUploadMemories"
+                          name="canUploadMemories"
+                          checked={formData.canUploadMemories}
+                          onChange={handleChange}
+                        />
+                        Allow this member to upload memories
+                      </label>
+                      <p className="mt-1 text-sm text-ink/50">
+                        Members can upload memories by default. Published uploads appear on the site immediately.
+                      </p>
                     </div>
                   </div>
 

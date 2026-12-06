@@ -21,7 +21,7 @@ export default function GroupPhotoSection() {
               />
             </div>
             <p className="hand text-ink text-2xl text-center mt-5">
-              the area boys
+              loaded and ready to play
             </p>
           </div>
         </div>

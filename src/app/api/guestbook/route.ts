@@ -18,7 +18,8 @@ export type GuestbookEntryData = z.infer<typeof GuestbookEntrySchema>;
 export async function GET(request: NextRequest) {
   try {
     const session = await auth();
-    if (!(await isPublicFeatureEnabled('guestbook')) && session?.user?.role !== 'ADMIN') {
+    const isAdmin = session?.user?.role === 'ADMIN';
+    if (!(await isPublicFeatureEnabled('guestbook')) && !isAdmin) {
       return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 });
     }
 
@@ -27,23 +28,33 @@ export async function GET(request: NextRequest) {
     const isPublic = searchParams.get('public') === 'true';
     
     const entries = await storage.guestbookEntry.findMany({
-      where: {
-        isApproved: isApproved ? true : undefined,
-        isPublic: isPublic ? true : undefined,
-        parentId: null, // Only top-level entries
-      },
+      where: isAdmin
+        ? {
+            isApproved: isApproved ? true : undefined,
+            isPublic: isPublic ? true : undefined,
+          }
+        : { isApproved: true, isPublic: true },
       include: {
         replies: {
-          where: { isApproved: true, isPublic: true },
+          where: isAdmin ? {} : { isApproved: true, isPublic: true },
           orderBy: { createdAt: 'asc' },
         },
       },
       orderBy: { createdAt: 'desc' },
     });
 
+    const topLevelEntries = entries.filter((entry: { parentId?: string }) => !entry.parentId);
+    const publicEntries = isAdmin
+      ? topLevelEntries
+      : topLevelEntries.map((entry: { email?: string; replies?: Array<{ email?: string }> }) => ({
+          ...entry,
+          email: undefined,
+          replies: entry.replies?.map((reply) => ({ ...reply, email: undefined })),
+        }));
+
     return NextResponse.json({
       success: true,
-      data: entries,
+      data: publicEntries,
     });
   } catch (error) {
     console.error('Error fetching guestbook entries:', error);
@@ -62,7 +73,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 });
     }
 
-    const body = await request.json();
+    const body: unknown = await request.json();
     const validatedData = GuestbookEntrySchema.parse(body);
 
     // Check if user is authenticated

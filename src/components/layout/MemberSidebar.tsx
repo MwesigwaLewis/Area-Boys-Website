@@ -7,6 +7,7 @@ import { signOut, useSession } from 'next-auth/react';
 import { cn } from '@/lib/utils';
 import {
   ExternalLink,
+  Camera,
   Image as ImageIcon,
   LayoutDashboard,
   Library,
@@ -20,6 +21,7 @@ import {
 const NAV_ITEMS = [
   { href: '/member/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/member/profile', label: 'Edit Profile', icon: User },
+  { href: '/member/memories/upload', label: 'Upload a Memory', icon: Camera },
   { href: '/member/photos', label: 'Manage Photos', icon: ImageIcon },
   { href: '/member/media', label: 'Media Library', icon: Library },
   { href: '/member/settings', label: 'Account Settings', icon: Settings },

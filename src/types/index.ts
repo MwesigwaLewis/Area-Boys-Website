@@ -193,6 +193,8 @@ export interface Memory {
   description?: string;
   date?: Date | string;
   location?: string;
+  imagePositionX?: number;
+  imagePositionY?: number;
   isFeatured: boolean;
   mainImage?: MediaFile;
 }

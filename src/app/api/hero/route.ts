@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth, isAdmin } from '@/lib/auth';
-import { mediaStorage, storyStorage, memberStorage, userStorage, siteSettingsStorage, featureToggleStorage, eventStorage, songStorage, albumStorage, memoryStorage, updateStorage, updateCategoryStorage, guestbookStorage, timelineStorage } from '@/lib/storage';
+import { auth } from '@/lib/auth';
 import { z } from 'zod';
-import { ERROR_MESSAGES, SUCCESS_MESSAGES } from '@/lib/constants';
+import { ERROR_MESSAGES } from '@/lib/constants';
 import storage from '@/lib/db-helpers';
 import { getFeatureNotFoundResponse } from '@/lib/public-api';
 
@@ -14,7 +13,7 @@ const UpdateHeroSectionSchema = z.object({
   ctaPath: z.string().max(200).optional(),
   description: z.string().max(500).optional(),
   isActive: z.boolean().default(true),
-  backgroundImageId: z.string().optional(),
+  backgroundImageId: z.string().nullable().optional(),
 });
 
 // GET /api/hero - Get the hero section
@@ -69,17 +68,23 @@ export async function PUT(request: NextRequest) {
       );
     }
 
-    const body = await request.json();
-    const validatedData = UpdateHeroSectionSchema.parse(body);
+    const body: unknown = await request.json().catch(() => undefined);
+    const parsed = UpdateHeroSectionSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, error: parsed.error.issues[0]?.message || 'Invalid hero section.' },
+        { status: 400 }
+      );
+    }
 
     const heroSection = await storage.heroSection.upsert({
       where: { id: 'default' },
       create: {
         id: 'default',
-        ...validatedData,
+        ...parsed.data,
       },
       update: {
-        ...validatedData,
+        ...parsed.data,
         updatedAt: new Date(),
       },
       include: { backgroundImage: true },
@@ -92,12 +97,6 @@ export async function PUT(request: NextRequest) {
     });
   } catch (error) {
     console.error('Error updating hero section:', error);
-    if (error instanceof z.ZodError) {
-      return NextResponse.json(
-        { success: false, error: error.errors[0].message },
-        { status: 400 }
-      );
-    }
     return NextResponse.json(
       { success: false, error: 'Failed to update hero section' },
       { status: 500 }

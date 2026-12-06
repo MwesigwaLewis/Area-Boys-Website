@@ -26,6 +26,12 @@ export default function AdminMembersPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
   const [members, setMembers] = useState<any[]>([]);
+  const [unlinkedAccounts, setUnlinkedAccounts] = useState<Array<{
+    id: string;
+    username: string;
+    email?: string | null;
+    canUploadMemories: boolean;
+  }>>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -50,11 +56,33 @@ export default function AdminMembersPage() {
       if (response.ok) {
         const data = await response.json();
         setMembers(data.data);
+        setUnlinkedAccounts(data.unlinkedAccounts || []);
       }
     } catch (error) {
       console.error('Error fetching members:', error);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleToggleUnlinkedMemoryUploads = async (accountId: string, canUploadMemories: boolean) => {
+    try {
+      const response = await fetch('/api/members', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: accountId, canUploadMemories: !canUploadMemories }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || 'Failed to update memory upload permission');
+      }
+      setUnlinkedAccounts((accounts) => accounts.map((account) => (
+        account.id === accountId
+          ? { ...account, canUploadMemories: result.data.canUploadMemories }
+          : account
+      )));
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Failed to update memory upload permission');
     }
   };
 
@@ -184,6 +212,35 @@ export default function AdminMembersPage() {
               </Button>
             </div>
           </div>
+
+          {unlinkedAccounts.length > 0 && (
+            <section aria-labelledby="unlinked-accounts-heading" className="mb-8">
+              <h2 id="unlinked-accounts-heading" className="mb-2 text-xl font-semibold text-ink">
+                Unlinked member accounts
+              </h2>
+              <p className="mb-4 text-sm text-ink/55">
+                These accounts do not have a public member profile. Their memory upload permission can still be managed here.
+              </p>
+              <div className="space-y-3">
+                {unlinkedAccounts.map((account) => (
+                  <Card key={account.id} variant="glass" className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <p className="font-medium text-ink">@{account.username}</p>
+                      {account.email && <p className="text-sm text-ink/50">{account.email}</p>}
+                    </div>
+                    <Button
+                      type="button"
+                      variant={account.canUploadMemories ? 'glass' : 'outline'}
+                      aria-pressed={account.canUploadMemories}
+                      onClick={() => handleToggleUnlinkedMemoryUploads(account.id, account.canUploadMemories)}
+                    >
+                      Memory uploads: {account.canUploadMemories ? 'Allowed' : 'Revoked'}
+                    </Button>
+                  </Card>
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* Filters */}
           <Card variant="glass" className="p-6 mb-8">

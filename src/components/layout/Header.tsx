@@ -7,7 +7,9 @@ import { Button } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { signOut, useSession } from 'next-auth/react';
 import { DEFAULT_FEATURE_TOGGLES, SITE_CONFIG } from '@/lib/constants';
+import { getNavigationFeature } from '@/lib/navigation-utils';
 import type { PublicBrandSettings } from '@/lib/public-site-config';
+import type { NavigationWithItems } from '@/lib/navigation-types';
 import { Menu, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
@@ -28,9 +30,11 @@ const DEFAULT_FEATURE_FLAGS = Object.fromEntries(
 export function Header({
   featureFlags = DEFAULT_FEATURE_FLAGS,
   siteSettings = null,
+  navigation,
 }: {
   featureFlags?: Record<string, boolean>;
   siteSettings?: PublicBrandSettings | null;
+  navigation?: NavigationWithItems | null;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -39,10 +43,35 @@ export function Header({
   const prefetchedRoutes = useRef(new Set<string>());
   const siteName = siteSettings?.siteName || SITE_CONFIG.name;
   const navItems = useMemo(
-    () => NAV_ITEMS.filter((item) =>
-      featureFlags[item.feature] && (item.feature !== 'band' || featureFlags.member_profiles)
-    ),
-    [featureFlags]
+    () => {
+      const source = navigation
+        ? navigation.isActive
+          ? navigation.items.map((item) => ({
+              key: item.id,
+              href: item.path,
+              label: item.label,
+              feature: getNavigationFeature(item.path),
+              isExternal: item.isExternal,
+              children: item.children?.map((child) => ({
+                key: child.id,
+                href: child.path,
+                label: child.label,
+                feature: getNavigationFeature(child.path),
+                isExternal: child.isExternal,
+              })).filter((child) =>
+                (!child.feature || featureFlags[child.feature]) &&
+                (child.feature !== 'band' || featureFlags.member_profiles)
+              ),
+            }))
+          : []
+        : NAV_ITEMS.map((item) => ({ ...item, key: item.href, isExternal: false, children: [] }));
+
+      return source.filter((item) =>
+        (!item.feature || featureFlags[item.feature]) &&
+        (item.feature !== 'band' || featureFlags.member_profiles)
+      );
+    },
+    [featureFlags, navigation]
   );
   const showNavigation = featureFlags.main_navigation && navItems.length > 0;
   const showMobileMenu = showNavigation || Boolean(session);
@@ -131,7 +160,18 @@ export function Header({
           {/* Navigation — register roll (desktop only) */}
           {showNavigation && <nav className="hidden lg:flex items-center">
             {navItems.map((item) => (
-              <NavLink key={item.href} href={item.href}>{item.label}</NavLink>
+              <div key={item.key} className="relative group">
+                <NavLink href={item.href} external={item.isExternal}>{item.label}</NavLink>
+                {item.children.length > 0 && (
+                  <div className="absolute left-0 top-full hidden min-w-48 border-2 border-ink bg-paper-light py-2 shadow-lg group-hover:block group-focus-within:block">
+                    {item.children.map((child) => (
+                      <SubNavLink key={child.key} href={child.href} external={child.isExternal}>
+                        {child.label}
+                      </SubNavLink>
+                    ))}
+                  </div>
+                )}
+              </div>
             ))}
           </nav>}
 
@@ -174,7 +214,18 @@ export function Header({
 
             {showNavigation && <nav className="flex-1 overflow-y-auto p-4 space-y-1">
               {navItems.map((item) => (
-                <MobileNavLink key={item.href} href={item.href}>{item.label}</MobileNavLink>
+                <div key={item.key}>
+                  <MobileNavLink href={item.href} external={item.isExternal}>{item.label}</MobileNavLink>
+                  {item.children.length > 0 && (
+                    <div className="ml-4 border-l border-ink/15 pl-2">
+                      {item.children.map((child) => (
+                        <MobileNavLink key={child.key} href={child.href} external={child.isExternal}>
+                          {child.label}
+                        </MobileNavLink>
+                      ))}
+                    </div>
+                  )}
+                </div>
               ))}
             </nav>}
 
@@ -188,6 +239,13 @@ export function Header({
       )}
     </>
   );
+}
+
+function SubNavLink({ href, children, external = false }: { href: string; children: React.ReactNode; external?: boolean }) {
+  const className = 'block px-4 py-2 text-xs font-display uppercase tracking-wide text-ink/65 hover:bg-ink/5 hover:text-ink';
+  return external
+    ? <a href={href} target="_blank" rel="noopener noreferrer" className={className}>{children}</a>
+    : <Link href={href} className={className}>{children}</Link>;
 }
 
 function AuthActions({
@@ -232,42 +290,40 @@ function AuthActions({
   return null;
 }
 
-function NavLink({ href, children }: { href: string; children: React.ReactNode }) {
+function NavLink({ href, children, external = false }: { href: string; children: React.ReactNode; external?: boolean }) {
   const pathname = usePathname();
   const isActive = pathname === href || pathname?.startsWith(`${href}/`);
+  const className = cn(
+    'relative px-3 py-2 text-xs font-display uppercase tracking-widest transition-colors',
+    isActive ? 'text-stamp' : 'text-ink/60 hover:text-ink'
+  );
 
   return (
-    <Link
-      href={href}
-      className={cn(
-        'relative px-3 py-2 text-xs font-display uppercase tracking-widest transition-colors',
-        isActive ? 'text-stamp' : 'text-ink/60 hover:text-ink'
-      )}
-    >
-      {children}
-      <span
-        className={cn(
-          'absolute left-3 right-3 -bottom-0.5 h-[2px] bg-ballpoint origin-left transition-transform duration-200',
-          isActive ? 'scale-x-100' : 'scale-x-0'
-        )}
-      />
-    </Link>
+    external
+      ? <a href={href} target="_blank" rel="noopener noreferrer" className={className}>{children}</a>
+      : <Link href={href} className={className}>
+          {children}
+          <span
+            className={cn(
+              'absolute left-3 right-3 -bottom-0.5 h-[2px] bg-ballpoint origin-left transition-transform duration-200',
+              isActive ? 'scale-x-100' : 'scale-x-0'
+            )}
+          />
+        </Link>
   );
 }
 
-function MobileNavLink({ href, children }: { href: string; children: React.ReactNode }) {
+function MobileNavLink({ href, children, external = false }: { href: string; children: React.ReactNode; external?: boolean }) {
   const pathname = usePathname();
   const isActive = pathname === href || pathname?.startsWith(`${href}/`);
+  const className = cn(
+    'block px-3 py-2.5 text-sm font-display uppercase tracking-wide border-l-2 transition-colors',
+    isActive ? 'border-stamp bg-stamp-light text-stamp' : 'border-transparent text-ink/70 hover:text-ink hover:bg-ink/5'
+  );
 
   return (
-    <Link
-      href={href}
-      className={cn(
-        'block px-3 py-2.5 text-sm font-display uppercase tracking-wide border-l-2 transition-colors',
-        isActive ? 'border-stamp bg-stamp-light text-stamp' : 'border-transparent text-ink/70 hover:text-ink hover:bg-ink/5'
-      )}
-    >
-      {children}
-    </Link>
+    external
+      ? <a href={href} target="_blank" rel="noopener noreferrer" className={className}>{children}</a>
+      : <Link href={href} className={className}>{children}</Link>
   );
 }

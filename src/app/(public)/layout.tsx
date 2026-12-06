@@ -4,6 +4,7 @@ import { GoogleAnalytics } from '@next/third-parties/google';
 import { Footer, Header } from '@/components/layout';
 import { SiteBootSequence } from '@/components/layout/SiteBootSequence';
 import { SITE_CONFIG } from '@/lib/constants';
+import { getNavigation } from '@/lib/db-helpers';
 import { getPublicSiteConfig, type PublicBrandSettings } from '@/lib/public-site-config';
 
 export const dynamic = 'force-dynamic';
@@ -100,7 +101,11 @@ export async function generateViewport(): Promise<Viewport> {
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
   const cookieStore = await cookies();
   const showBootSequence = cookieStore.get('area-boys-booted')?.value !== '1';
-  const { featureFlags, siteSettings } = await getPublicSiteConfig();
+  const [{ featureFlags, siteSettings }, mainNavigation, footerNavigation] = await Promise.all([
+    getPublicSiteConfig(),
+    getNavigation('main'),
+    getNavigation('footer'),
+  ]);
   const siteName = siteSettings?.siteName || SITE_CONFIG.name;
   const siteDescription = siteSettings?.siteDescription || SITE_CONFIG.description;
   const brandSettings: PublicBrandSettings | null = siteSettings ? {
@@ -147,10 +152,10 @@ export default async function PublicLayout({ children }: { children: React.React
 
   return (
     <div className="min-h-screen bg-paper" style={themeStyle}>
-      <Header featureFlags={featureFlags} siteSettings={brandSettings} />
+      <Header featureFlags={featureFlags} siteSettings={brandSettings} navigation={mainNavigation} />
       <SiteBootSequence show={showBootSequence} siteName={siteName} />
       {children}
-      <Footer featureFlags={featureFlags} siteSettings={brandSettings} />
+      <Footer featureFlags={featureFlags} siteSettings={brandSettings} navigation={footerNavigation} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, '\\u003c') }}

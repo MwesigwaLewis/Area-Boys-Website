@@ -95,6 +95,6 @@ const server = http.createServer((req, res) => {
   res.end(JSON.stringify({ error: 'not_found' }));
 });
 
-server.listen(PORT, () => {
+server.listen(PORT, '127.0.0.1', () => {
   console.log(`[mock-blob] listening on http://localhost:${PORT}`);
 });

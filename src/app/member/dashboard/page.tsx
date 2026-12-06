@@ -7,7 +7,7 @@ import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { Card, Button, LoadingScreen } from '@/components/ui';
 import { formatDate, getInitials } from '@/lib/utils';
-import { Eye, Image as ImageIcon, Settings, User, ChevronRight } from 'lucide-react';
+import { Camera, Eye, Image as ImageIcon, Settings, User, ChevronRight } from 'lucide-react';
 
 function StatCard({ icon: Icon, title, value, description, href }: {
   icon: React.ElementType;
@@ -178,7 +178,7 @@ export default function MemberDashboardPage() {
 
         <section aria-labelledby="member-overview-heading" className="mb-10">
           <h2 id="member-overview-heading" className="mb-4 text-xl text-ink">Overview</h2>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             <StatCard
               icon={ImageIcon}
               title="Additional photos"
@@ -218,6 +218,14 @@ export default function MemberDashboardPage() {
               href="/member/photos"
               description="Upload and organize your gallery"
             />
+            {member?.user?.canUploadMemories !== false && (
+              <QuickActionCard
+                icon={Camera}
+                title="Upload a memory"
+                href="/member/memories/upload"
+                description="Share a photo from the band's history"
+              />
+            )}
             <QuickActionCard
               icon={Settings}
               title="Account settings"

@@ -59,20 +59,50 @@ export async function GET(request: NextRequest) {
   }
 }
 
-// POST /api/content/memories - Create a new memory (Admin only)
+// POST /api/content/memories - Create a memory
 export async function POST(request: NextRequest) {
   try {
     const session = await auth();
-    
-    if (!session?.user || session.user.role !== 'ADMIN') {
+    const isAdminUser = session?.user?.role === 'ADMIN';
+
+    if (!session?.user || (!isAdminUser && session.user.role !== 'MEMBER')) {
       return NextResponse.json(
         { success: false, error: ERROR_MESSAGES.AUTH.UNAUTHORIZED },
         { status: 403 }
       );
     }
 
+    if (!isAdminUser) {
+      const disabledResponse = await getFeatureNotFoundResponse('memories', false);
+      if (disabledResponse) return disabledResponse;
+
+      const user = await userStorage.findById(session.user.id);
+      if (!user || user.canUploadMemories === false) {
+        return NextResponse.json(
+          { success: false, error: 'Memory uploads are disabled for this account' },
+          { status: 403 }
+        );
+      }
+    }
+
     const body = await request.json();
     const validatedData = CreateMemorySchema.parse(body);
+    if (!isAdminUser) {
+      if (!validatedData.mainImageId) {
+        return NextResponse.json(
+          { success: false, error: 'Upload a photo or video before sharing your memory' },
+          { status: 400 }
+        );
+      }
+
+      const media = await mediaStorage.findById(validatedData.mainImageId);
+      if (!media || !['IMAGE', 'VIDEO'].includes(media.mediaType) || !media.isPublic) {
+        return NextResponse.json(
+          { success: false, error: 'Select a public photo or video for your memory' },
+          { status: 400 }
+        );
+      }
+    }
 
     // Check if slug already exists
     const existingMemory = await storage.memory.findUnique({
@@ -98,6 +128,8 @@ export async function POST(request: NextRequest) {
     const memory = await storage.memory.create({
       data: {
         ...validatedData,
+        isPublic: isAdminUser ? validatedData.isPublic : true,
+        isFeatured: isAdminUser ? validatedData.isFeatured : false,
         date: dateValue,
         members: validatedData.memberIds ? {
           connect: validatedData.memberIds.map((id) => ({ id })),

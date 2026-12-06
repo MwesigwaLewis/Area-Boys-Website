@@ -21,6 +21,8 @@ interface FeaturedContentProps {
     title: string;
     slug: string;
     caption?: string | null;
+    imagePositionX?: number;
+    imagePositionY?: number;
     mainImage?: { url?: string; altText?: string; mediaType?: string; mimeType?: string; thumbnailUrl?: string } | null;
     date?: Date | null;
   }>;
@@ -109,6 +111,7 @@ export default function FeaturedContent({ featureFlags, songs = [], memories = [
                             media={memory.mainImage as { url: string; mediaType?: string; mimeType?: string; thumbnailUrl?: string }}
                             alt={memory.mainImage.altText || memory.title}
                             muted
+                            objectPosition={`${memory.imagePositionX ?? 50}% ${memory.imagePositionY ?? 50}%`}
                             className="grayscale-[20%] group-hover:grayscale-0 transition-all"
                           />
                           {(memory.mainImage.mediaType === 'VIDEO' || memory.mainImage.mimeType?.startsWith('video/')) && (

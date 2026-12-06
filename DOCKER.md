@@ -19,8 +19,8 @@ This guide provides comprehensive instructions for deploying THE AREA BOYS platf
 ### 1. Clone Repository
 
 ```bash
-git clone https://github.com/MwesigwaLewis/MinistralProjects.git
-cd MinistralProjects
+git clone https://github.com/MwesigwaLewis/Area-Boys-Website.git
+cd Area-Boys-Website
 ```
 
 ### 2. Set Up Storage Services
@@ -140,7 +140,7 @@ The `Dockerfile` is a multi-stage build:
 **Stage 2 (production)**: Creates a lean production image with only necessary files
 
 Key features:
-- Uses Node.js 18 Alpine for smaller image size
+- Uses Node.js 22 Alpine
 - Multi-stage build to reduce final image size
 - Production-optimized (no dev dependencies)
 - Creates uploads directory for local caching
@@ -178,18 +178,13 @@ docker-compose -f docker-compose.dev.yml logs -f
 
 Features:
 - Hot-reloading for Next.js
-- Optional local Redis for development (instead of Upstash)
+- Upstash Redis REST integration
 - Nginx with development configuration
 - Bind-mounted source code for live updates
 
-**For local Redis development:**
-
-```bash
-# Start Redis locally
-docker run -d -p 6379:6379 --name redis-local redis:7-alpine
-
-# Or use the dev docker-compose which includes Redis
-```
+The development compose file requires Upstash Redis REST credentials. A plain
+Redis container is not compatible with this app's REST client; use the local
+mock services in `scripts/` for isolated integration testing instead.
 
 ## Production Deployment
 
@@ -214,8 +209,8 @@ docker compose version
 
 ```bash
 # Clone repository
-git clone https://github.com/MwesigwaLewis/MinistralProjects.git
-cd MinistralProjects
+git clone https://github.com/MwesigwaLewis/Area-Boys-Website.git
+cd Area-Boys-Website
 
 # Configure environment
 nano .env
@@ -295,13 +290,13 @@ A Record: yourdomain.com -> [SERVER_IP]
 A Record: www.yourdomain.com -> [SERVER_IP]
 ```
 
-### 7. Initialize Data (First Run Only)
+### 7. Configure Initial Admin Access
 
-The application will automatically initialize default data on first run. However, you may want to:
-
-1. Create an admin user
-2. Set up site settings
-3. Add initial content
+Set `ADMIN_USERNAME` or `ADMIN_EMAIL`, together with a strong `ADMIN_PASSWORD`,
+in the server environment before starting the application. This provides the
+initial admin sign-in without requiring a pre-existing Redis user. There is no
+public sign-up flow. After signing in, configure site settings and add initial
+content from the admin workspace.
 
 ### 8. Verify Deployment
 
@@ -314,7 +309,6 @@ docker-compose logs -f
 
 # Test application
 curl -I https://yourdomain.com
-curl https://yourdomain.com/api/health
 ```
 
 ## Data Management

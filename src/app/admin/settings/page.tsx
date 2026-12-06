@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { Card, Button, Input, Label, Textarea, Select, SelectItem, LoadingScreen } from '@/components/ui';
-import { ArrowLeft, Save, X, Settings as SettingsIcon, Image as ImageIcon, Palette, Globe, Code, AlertCircle } from 'lucide-react';
+import { ArrowLeft, Save, X, Settings as SettingsIcon, Image as ImageIcon, Palette, Globe, Code, AlertCircle, Link2, MessageSquareText } from 'lucide-react';
 
 export default function AdminSettingsPage() {
   const { data: session, status } = useSession();
@@ -150,6 +150,27 @@ export default function AdminSettingsPage() {
                     >
                       <Globe className="w-5 h-5" />
                       Feature Toggles
+                    </Link>
+                    <Link
+                      href="/admin/settings/hero"
+                      className="flex items-center gap-3 p-3 rounded-lg hover:bg-ink/5 transition-colors text-ink/70 hover:text-ink"
+                    >
+                      <ImageIcon className="w-5 h-5" />
+                      Homepage Hero
+                    </Link>
+                    <Link
+                      href="/admin/settings/navigation"
+                      className="flex items-center gap-3 p-3 rounded-lg hover:bg-ink/5 transition-colors text-ink/70 hover:text-ink"
+                    >
+                      <Link2 className="w-5 h-5" />
+                      Navigation Editor
+                    </Link>
+                    <Link
+                      href="/admin/guestbook"
+                      className="flex items-center gap-3 p-3 rounded-lg hover:bg-ink/5 transition-colors text-ink/70 hover:text-ink"
+                    >
+                      <MessageSquareText className="w-5 h-5" />
+                      Guestbook Moderation
                     </Link>
                     <Link
                       href="/admin/media"

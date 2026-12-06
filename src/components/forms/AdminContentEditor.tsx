@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowLeft, Save } from 'lucide-react';
 import { Button, Card, Checkbox, Input, Label, LoadingIndicator, Select, SelectItem, Textarea } from '@/components/ui';
 import { MediaUploadField } from '@/components/forms/MediaUploadField';
+import { ImagePositionPicker } from '@/components/forms/ImagePositionPicker';
 
 type ContentKind = 'songs' | 'albums' | 'memories' | 'events' | 'updates';
 type FieldKind = 'text' | 'textarea' | 'date' | 'time' | 'number' | 'checkbox' | 'select' | 'media' | 'ids';
@@ -184,6 +185,10 @@ export function AdminContentEditor({ kind, id }: { kind: ContentKind; id: string
             else if (typeof relation?.mimeType === 'string') nextPreviewTypes[field.name] = relation.mimeType;
           }
         });
+        if (kind === 'memories') {
+          nextValues.imagePositionX = String(record.imagePositionX ?? 50);
+          nextValues.imagePositionY = String(record.imagePositionY ?? 50);
+        }
         setValues(nextValues);
         setMediaPreviews(nextPreviews);
         setMediaPreviewTypes(nextPreviewTypes);
@@ -222,6 +227,10 @@ export function AdminContentEditor({ kind, id }: { kind: ContentKind; id: string
           payload[field.name] = value;
         }
       });
+      if (kind === 'memories') {
+        payload.imagePositionX = Number(values.imagePositionX ?? 50);
+        payload.imagePositionY = Number(values.imagePositionY ?? 50);
+      }
 
       const response = await fetch(`/api/content/${kind}/${id}`, {
         method: 'PUT',
@@ -329,6 +338,21 @@ export function AdminContentEditor({ kind, id }: { kind: ContentKind; id: string
                   </div>
                 );
               })}
+              {kind === 'memories' &&
+                mediaPreviews.mainImageId &&
+                !mediaPreviewTypes.mainImageId?.toLowerCase().includes('video') && (
+                  <ImagePositionPicker
+                    src={mediaPreviews.mainImageId}
+                    alt="Preview of the memory image framing"
+                    x={Number(values.imagePositionX ?? 50)}
+                    y={Number(values.imagePositionY ?? 50)}
+                    onChange={(x, y) => setValues((current) => ({
+                      ...current,
+                      imagePositionX: String(x),
+                      imagePositionY: String(y),
+                    }))}
+                  />
+                )}
               <div className="flex gap-3 pt-2">
                 <Button type="button" variant="glass" onClick={() => router.push(`/admin/content/${kind}`)}>
                   Cancel

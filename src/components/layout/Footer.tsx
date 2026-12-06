@@ -3,8 +3,10 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { DEFAULT_FEATURE_TOGGLES, SITE_CONFIG } from '@/lib/constants';
+import { getNavigationFeature } from '@/lib/navigation-utils';
 import { formatDate } from '@/lib/utils';
 import type { PublicBrandSettings } from '@/lib/public-site-config';
+import type { NavigationWithItems } from '@/lib/navigation-types';
 
 const FOOTER_LINKS = [
   { href: '/', label: 'Home', feature: 'homepage' },
@@ -23,15 +25,34 @@ const DEFAULT_FEATURE_FLAGS = Object.fromEntries(
 export function Footer({
   featureFlags = DEFAULT_FEATURE_FLAGS,
   siteSettings = null,
+  navigation,
 }: {
   featureFlags?: Record<string, boolean>;
   siteSettings?: PublicBrandSettings | null;
+  navigation?: NavigationWithItems | null;
 }) {
   const siteName = siteSettings?.siteName || SITE_CONFIG.name;
   const siteTagline = siteSettings?.siteTagline || SITE_CONFIG.tagline;
   const siteDescription = siteSettings?.siteDescription || SITE_CONFIG.description;
-  const links = FOOTER_LINKS.filter((item) =>
-    featureFlags[item.feature] && (item.feature !== 'band' || featureFlags.member_profiles)
+  const source = navigation
+    ? navigation.isActive
+      ? navigation.items.map((item) => ({
+          href: item.path,
+          label: item.label,
+          feature: getNavigationFeature(item.path),
+          isExternal: item.isExternal,
+          children: item.children?.map((child) => ({
+            href: child.path,
+            label: child.label,
+            feature: getNavigationFeature(child.path),
+            isExternal: child.isExternal,
+          })),
+        }))
+      : []
+    : FOOTER_LINKS.map((item) => ({ ...item, isExternal: false, children: [] }));
+  const links = source.flatMap((item) => [item, ...(item.children || [])]).filter((item) =>
+    (!item.feature || featureFlags[item.feature]) &&
+    (item.feature !== 'band' || featureFlags.member_profiles)
   );
   const quickLinks = links.slice(0, 4);
   const moreLinks = links.slice(4);
@@ -63,7 +84,7 @@ export function Footer({
           {featureFlags.footer_navigation && quickLinks.length > 0 && <div className="space-y-3">
             <h4 className="font-display uppercase text-sm tracking-widest text-ink/70">Quick Links</h4>
             <nav className="flex flex-col space-y-2">
-              {quickLinks.map((item) => <FooterLink key={item.href} href={item.href}>{item.label}</FooterLink>)}
+              {quickLinks.map((item) => <FooterLink key={item.href} href={item.href} external={item.isExternal}>{item.label}</FooterLink>)}
             </nav>
           </div>}
 
@@ -71,7 +92,7 @@ export function Footer({
           {featureFlags.footer_navigation && moreLinks.length > 0 && <div className="space-y-3">
             <h4 className="font-display uppercase text-sm tracking-widest text-ink/70">More</h4>
             <nav className="flex flex-col space-y-2">
-              {moreLinks.map((item) => <FooterLink key={item.href} href={item.href}>{item.label}</FooterLink>)}
+              {moreLinks.map((item) => <FooterLink key={item.href} href={item.href} external={item.isExternal}>{item.label}</FooterLink>)}
             </nav>
           </div>}
         </div>
@@ -88,10 +109,9 @@ export function Footer({
   );
 }
 
-function FooterLink({ href, children }: { href: string; children: React.ReactNode }) {
-  return (
-    <Link href={href} className="text-ink/55 hover:text-stamp transition-colors text-sm">
-      {children}
-    </Link>
-  );
+function FooterLink({ href, children, external = false }: { href: string; children: React.ReactNode; external?: boolean }) {
+  const className = "text-ink/55 hover:text-stamp transition-colors text-sm";
+  return external
+    ? <a href={href} target="_blank" rel="noopener noreferrer" className={className}>{children}</a>
+    : <Link href={href} className={className}>{children}</Link>;
 }

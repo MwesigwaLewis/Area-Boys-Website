@@ -14,6 +14,8 @@ interface Memory {
   description?: string | null;
   date?: Date | null;
   location?: string | null;
+  imagePositionX?: number;
+  imagePositionY?: number;
   mainImage?: {
     url?: string;
     altText?: string;
@@ -91,6 +93,7 @@ export default function MemoryGallery({
                       media={memory.mainImage as { url: string; mediaType?: string; mimeType?: string; thumbnailUrl?: string }}
                       alt={memory.mainImage.altText || memory.title}
                       muted
+                      objectPosition={`${memory.imagePositionX ?? 50}% ${memory.imagePositionY ?? 50}%`}
                       sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
                       priority={i === firstImageIndex}
                       className="grayscale-[10%] group-hover:grayscale-0 transition-all duration-300"
@@ -192,6 +195,7 @@ export default function MemoryGallery({
                     media={selectedMemory.mainImage as { url: string; mediaType?: string; mimeType?: string; thumbnailUrl?: string }}
                     alt={selectedMemory.mainImage.altText || selectedMemory.title}
                     controls
+                    objectPosition={`${selectedMemory.imagePositionX ?? 50}% ${selectedMemory.imagePositionY ?? 50}%`}
                   />
                 </div>
               )}
