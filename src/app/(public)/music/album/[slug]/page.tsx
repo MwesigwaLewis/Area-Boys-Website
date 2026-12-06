@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Button } from '@/components/ui';
+import { Button, LoadingScreen } from '@/components/ui';
 import { AlbumTracklist } from '@/components/sections';
 import { formatDate } from '@/lib/utils';
 import { ArrowLeft, Music, Clock, Calendar, Disc3 } from 'lucide-react';
@@ -11,16 +11,7 @@ import { getPublicSiteConfig } from '@/lib/public-site-config';
 
 // Loading fallback
 function Loading() {
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-paper">
-      <div className="animate-pulse text-center">
-        <div className="stamp text-stamp text-sm w-16 h-16 mx-auto mb-4 flex items-center justify-center rounded-none">
-          <span className="font-display">AB</span>
-        </div>
-        <p className="text-ink/50 font-display uppercase text-xs tracking-widest">Dropping the needle...</p>
-      </div>
-    </div>
-  );
+  return <LoadingScreen message="Dropping the needle..." />;
 }
 
 function formatDuration(seconds?: number): string {
@@ -36,7 +27,8 @@ async function AlbumPageContent({ slug }: { slug: string }) {
   if (!featureFlags.music) notFound();
 
   const album = await db.album.findUnique({
-    where: { slug },
+    publicCache: true,
+    where: { slug, isPublic: true },
     include: {
       artwork: true,
       songs: {

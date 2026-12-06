@@ -18,6 +18,11 @@ import { z } from 'zod';
  */
 
 export const UpdateMediaSchema = z.object({
+  title: z.string()
+    .trim()
+    .min(1, 'Media name cannot be empty.')
+    .max(255, 'Media name must be 255 characters or fewer.')
+    .optional(),
   altText: z.string().optional(),
   caption: z.string().optional(),
   description: z.string().optional(),

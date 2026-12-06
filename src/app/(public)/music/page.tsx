@@ -1,3 +1,4 @@
+import { LoadingScreen } from '@/components/ui';
 import db from '@/lib/db-helpers';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
@@ -6,16 +7,7 @@ import { isPublicFeatureEnabled } from '@/lib/public-site-config';
 
 // Loading fallback
 function Loading() {
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-paper">
-      <div className="animate-pulse text-center">
-        <div className="stamp text-stamp text-sm w-16 h-16 mx-auto mb-4 flex items-center justify-center rounded-none">
-          <span className="font-display">AB</span>
-        </div>
-        <p className="text-ink/50 font-display uppercase text-xs tracking-widest">Cueing up the tape...</p>
-      </div>
-    </div>
-  );
+  return <LoadingScreen message="Cueing up the tape..." />;
 }
 
 // Async component
@@ -24,6 +16,7 @@ async function MusicPageContent() {
 
   const [songs, albums] = await Promise.all([
     db.song.findMany({
+      publicCache: true,
       where: { isPublic: true },
       include: {
         artwork: true,
@@ -33,6 +26,7 @@ async function MusicPageContent() {
       orderBy: [{ isFeatured: 'desc' }, { orderIndex: 'asc' }, { title: 'asc' }],
     }),
     db.album.findMany({
+      publicCache: true,
       where: { isPublic: true },
       include: {
         artwork: true,

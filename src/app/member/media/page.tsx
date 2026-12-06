@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
-import { Button, Card, Input, MediaPreview, Select, SelectItem } from '@/components/ui';
+import { Button, Card, Input, LoadingScreen, MediaPreview, Select, SelectItem } from '@/components/ui';
 import { formatFileSize } from '@/lib/utils';
 import type { Media } from '@/lib/storage';
 import {
@@ -93,13 +93,7 @@ export default function MemberMediaPage() {
   );
 
   if (status === 'loading' || isLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-paper">
-        <p className="animate-pulse font-display text-xs uppercase tracking-widest text-ink/50">
-          Loading media library...
-        </p>
-      </div>
-    );
+    return <LoadingScreen message="Loading media library..." />;
   }
 
   if (!session?.user || session.user.role !== 'MEMBER') return null;

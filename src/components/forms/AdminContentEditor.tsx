@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Save } from 'lucide-react';
-import { Button, Card, Checkbox, Input, Label, Select, SelectItem, Textarea } from '@/components/ui';
+import { Button, Card, Checkbox, Input, Label, LoadingIndicator, Select, SelectItem, Textarea } from '@/components/ui';
 import { MediaUploadField } from '@/components/forms/MediaUploadField';
 
 type ContentKind = 'songs' | 'albums' | 'memories' | 'events' | 'updates';
@@ -242,7 +242,11 @@ export function AdminContentEditor({ kind, id }: { kind: ContentKind; id: string
   };
 
   if (status === 'loading' || isLoading) {
-    return <div className="p-8 text-ink/55">Loading {CONTENT_LABELS[kind].toLowerCase()}...</div>;
+    return (
+      <div className="p-8">
+        <LoadingIndicator message={`Loading ${CONTENT_LABELS[kind].toLowerCase()}...`} />
+      </div>
+    );
   }
 
   return (

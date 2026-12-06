@@ -34,3 +34,5 @@ export type { SwitchProps } from './switch';
 
 export { MediaPreview } from './MediaPreview';
 export type { PreviewableMedia } from './MediaPreview';
+
+export { LoadingIndicator, LoadingScreen } from './LoadingScreen';

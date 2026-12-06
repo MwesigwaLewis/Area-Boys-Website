@@ -191,6 +191,7 @@ export const SUCCESS_MESSAGES = {
   },
   MEDIA: {
     UPLOADED: 'Media uploaded successfully',
+    UPDATED: 'Media updated successfully',
     DELETED: 'Media deleted successfully',
   },
   SETTINGS: {

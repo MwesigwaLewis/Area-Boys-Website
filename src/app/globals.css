@@ -53,6 +53,14 @@ html {
   -moz-osx-font-smoothing: grayscale;
 }
 
+html.site-booting [data-site-boot-target] {
+  opacity: 0;
+}
+
+[data-site-boot-target] {
+  transition: opacity 240ms ease;
+}
+
 body {
   font-family: var(--font-body), 'Courier New', monospace;
   background-color: var(--paper);

@@ -2,14 +2,14 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { signOut, useSession } from 'next-auth/react';
 import { DEFAULT_FEATURE_TOGGLES, SITE_CONFIG } from '@/lib/constants';
 import type { PublicBrandSettings } from '@/lib/public-site-config';
 import { Menu, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 const NAV_ITEMS = [
   { href: '/', label: 'Home', feature: 'homepage' },
@@ -25,17 +25,6 @@ const DEFAULT_FEATURE_FLAGS = Object.fromEntries(
   DEFAULT_FEATURE_TOGGLES.map(({ featureName }) => [featureName, true])
 ) as Record<string, boolean>;
 
-function getLogoUrl(value: string | undefined) {
-  if (!value) return undefined;
-  if (value.startsWith('/') && !value.startsWith('//')) return value;
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' || url.protocol === 'http:' ? value : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 export function Header({
   featureFlags = DEFAULT_FEATURE_FLAGS,
   siteSettings = null,
@@ -44,25 +33,34 @@ export function Header({
   siteSettings?: PublicBrandSettings | null;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const { data: session } = useSession();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const prefetchedRoutes = useRef(new Set<string>());
   const siteName = siteSettings?.siteName || SITE_CONFIG.name;
-  const logoUrl = getLogoUrl(siteSettings?.logoUrl);
-  const navItems = NAV_ITEMS.filter((item) =>
-    featureFlags[item.feature] && (item.feature !== 'band' || featureFlags.member_profiles)
+  const navItems = useMemo(
+    () => NAV_ITEMS.filter((item) =>
+      featureFlags[item.feature] && (item.feature !== 'band' || featureFlags.member_profiles)
+    ),
+    [featureFlags]
   );
   const showNavigation = featureFlags.main_navigation && navItems.length > 0;
   const showMobileMenu = showNavigation || Boolean(session);
   const brand = (
     <>
-      <div className="stamp text-stamp text-sm w-11 h-11 items-center justify-center rounded-none">
-        {logoUrl ? (
-          <Image src={logoUrl} alt={siteName} width={44} height={44} unoptimized className="h-full w-full object-contain" />
-        ) : 'AB'}
-      </div>
-      <div className="hidden sm:flex flex-col leading-tight">
-        <span className="font-display uppercase text-lg tracking-wide text-ink">{siteName}</span>
-        <span className="hand text-base text-ballpoint -mt-1">{siteSettings?.siteTagline || SITE_CONFIG.tagline}</span>
+      <Image
+        src="/logo.png"
+        alt={siteName}
+        width={1080}
+        height={589}
+        sizes="(max-width: 639px) 64px, 96px"
+        priority
+        data-site-boot-target
+        className="h-auto w-16 shrink-0 object-contain sm:w-24"
+      />
+      <div className="flex min-w-0 flex-col leading-tight">
+        <span className="truncate font-display text-sm uppercase tracking-wide text-ink sm:text-lg">{siteName}</span>
+        <span className="hand -mt-1 hidden text-base text-ballpoint sm:block">{siteSettings?.siteTagline || SITE_CONFIG.tagline}</span>
       </div>
     </>
   );
@@ -77,6 +75,40 @@ export function Header({
   }, [pathname]);
 
   useEffect(() => {
+    if (process.env.NODE_ENV !== 'production' || !showNavigation) return;
+
+    const connection = (navigator as Navigator & {
+      connection?: { saveData?: boolean; effectiveType?: string };
+    }).connection;
+    if (
+      connection?.saveData ||
+      connection?.effectiveType === 'slow-2g' ||
+      connection?.effectiveType === '2g'
+    ) {
+      return;
+    }
+
+    if (navItems.some((item) => item.href === pathname)) {
+      prefetchedRoutes.current.add(pathname);
+    }
+
+    let timer: number;
+    const prefetchNextRoute = () => {
+      const nextRoute = navItems.find(
+        (item) => item.href !== pathname && !prefetchedRoutes.current.has(item.href)
+      );
+      if (!nextRoute) return;
+
+      prefetchedRoutes.current.add(nextRoute.href);
+      router.prefetch(nextRoute.href);
+      timer = window.setTimeout(prefetchNextRoute, 1200);
+    };
+
+    timer = window.setTimeout(prefetchNextRoute, 500);
+    return () => window.clearTimeout(timer);
+  }, [navItems, pathname, router, showNavigation]);
+
+  useEffect(() => {
     document.body.style.overflow = mobileOpen ? 'hidden' : '';
     return () => {
       document.body.style.overflow = '';
@@ -88,39 +120,45 @@ export function Header({
   }
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 bg-paper-light/95 backdrop-blur-sm border-b-2 border-ink">
-      <div className="container mx-auto px-4 py-3 flex items-center justify-between gap-6">
-        {/* Logo — stamped mark */}
-        {featureFlags.homepage
-          ? <Link href="/" className="flex items-center gap-3 shrink-0">{brand}</Link>
-          : <div className="flex items-center gap-3 shrink-0">{brand}</div>}
+    <>
+      <header className="fixed top-0 left-0 right-0 z-50 bg-paper-light/95 backdrop-blur-sm border-b-2 border-ink">
+        <div className="container mx-auto px-4 py-3 flex items-center justify-between gap-6">
+          {/* Logo — stamped mark */}
+          {featureFlags.homepage
+            ? <Link href="/" className="flex min-w-0 items-center gap-2 sm:gap-3">{brand}</Link>
+            : <div className="flex min-w-0 items-center gap-2 sm:gap-3">{brand}</div>}
 
-        {/* Navigation — register roll (desktop only) */}
-        {showNavigation && <nav className="hidden lg:flex items-center">
-          {navItems.map((item) => (
-            <NavLink key={item.href} href={item.href}>{item.label}</NavLink>
-          ))}
-        </nav>}
+          {/* Navigation — register roll (desktop only) */}
+          {showNavigation && <nav className="hidden lg:flex items-center">
+            {navItems.map((item) => (
+              <NavLink key={item.href} href={item.href}>{item.label}</NavLink>
+            ))}
+          </nav>}
 
-        {/* Auth Actions (desktop) */}
-        <div className="hidden lg:flex items-center gap-2 shrink-0">
-          <AuthActions session={session} isAdminArea={isAdminArea} isMemberArea={isMemberArea} />
+          {/* Auth Actions (desktop) */}
+          <div className="hidden lg:flex items-center gap-2 shrink-0">
+            <AuthActions session={session} isAdminArea={isAdminArea} isMemberArea={isMemberArea} />
+          </div>
+
+          {/* Mobile hamburger */}
+          {showMobileMenu && <button
+            onClick={() => setMobileOpen(true)}
+            className="lg:hidden w-10 h-10 flex items-center justify-center border border-ink/25 text-ink shrink-0"
+            aria-label="Open menu"
+            aria-expanded={mobileOpen}
+          >
+            <Menu className="w-5 h-5" />
+          </button>}
         </div>
+      </header>
 
-        {/* Mobile hamburger */}
-        {showMobileMenu && <button
-          onClick={() => setMobileOpen(true)}
-          className="lg:hidden w-10 h-10 flex items-center justify-center border border-ink/25 text-ink shrink-0"
-          aria-label="Open menu"
-          aria-expanded={mobileOpen}
-        >
-          <Menu className="w-5 h-5" />
-        </button>}
-      </div>
-
-      {/* Mobile drawer */}
       {mobileOpen && (
-        <div className="lg:hidden fixed inset-0 z-50">
+        <div
+          className="lg:hidden fixed inset-0 z-[60]"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Site navigation"
+        >
           <div className="absolute inset-0 bg-ink/50" onClick={() => setMobileOpen(false)} />
           <div className="absolute top-0 right-0 h-full w-72 max-w-[85vw] bg-paper-light border-l-2 border-ink flex flex-col">
             <div className="flex items-center justify-between p-4 border-b-2 border-ink">
@@ -148,7 +186,7 @@ export function Header({
           </div>
         </div>
       )}
-    </header>
+    </>
   );
 }
 

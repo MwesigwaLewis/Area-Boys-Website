@@ -26,6 +26,10 @@ import {
 } from './storage';
 
 import { userStorage, guestbookStorage, heroStorage } from './storage';
+import {
+  cachePublicQuery,
+  revalidatePublicSiteContent,
+} from './public-content-cache';
 
 // ============================================
 // FEATURE TOGGLE HELPERS
@@ -57,7 +61,9 @@ export async function updateFeatureToggle(
     throw new Error(`Feature toggle '${featureName}' not found`);
   }
   // updatedAt is set automatically inside featureToggleStorage.update()
-  return featureToggleStorage.update(feature.id, { status });
+  const updated = await featureToggleStorage.update(feature.id, { status });
+  revalidatePublicSiteContent();
+  return updated;
 }
 
 // ============================================
@@ -75,7 +81,9 @@ export async function getSiteSettings() {
  * Update site settings
  */
 export async function updateSiteSettings(data: Partial<SiteSettings>) {
-  return siteSettingsStorage.upsert(data);
+  const settings = await siteSettingsStorage.upsert(data);
+  revalidatePublicSiteContent();
+  return settings;
 }
 
 // ============================================
@@ -171,7 +179,9 @@ export async function createMember(data: {
     socialLinks: {},
   };
   
-  return memberStorage.create(member);
+  const created = await memberStorage.create(member);
+  revalidatePublicSiteContent();
+  return created;
 }
 
 /**
@@ -181,7 +191,9 @@ export async function updateMemberProfile(
   memberId: string,
   data: Partial<MemberProfile>
 ) {
-  return memberStorage.update(memberId, data);
+  const updated = await memberStorage.update(memberId, data);
+  revalidatePublicSiteContent();
+  return updated;
 }
 
 /**
@@ -196,6 +208,7 @@ export async function deleteMember(memberId: string) {
   
   // Delete member profile
   await memberStorage.delete(memberId);
+  revalidatePublicSiteContent();
 }
 
 // ============================================
@@ -278,7 +291,8 @@ export async function getAllMedia(
  * Delete media by ID
  */
 export async function deleteMedia(mediaId: string) {
-  return mediaStorage.delete(mediaId);
+  await mediaStorage.delete(mediaId);
+  revalidatePublicSiteContent();
 }
 
 // ============================================
@@ -643,7 +657,11 @@ async function enrichMember(member: AnyRecord, include: AnyRecord = {}): Promise
   }
   if (include.additionalPhotos) {
     // Media items tagged to this member via relatedTo/relatedId (set by the admin media picker).
-    out.additionalPhotos = (await mediaStorage.list({ relatedTo: 'MemberProfile', relatedId: member.id })).map(viewRecord);
+    const photos = await mediaStorage.list({ relatedTo: 'MemberProfile', relatedId: member.id });
+    out.additionalPhotos = (include.additionalPhotos === 'public'
+      ? photos.filter((photo) => photo.isPublic)
+      : photos
+    ).map(viewRecord);
   }
   if (include.musicContributions) {
     // NOTE: Song has no contributor/member reference in this data model (nor does
@@ -723,21 +741,45 @@ async function enrichUpdate(update: AnyRecord, include: AnyRecord = {}): Promise
 function makeCollection<T extends AnyRecord>(
   listFn: () => Promise<T[]>,
   enrich: (item: T, include?: AnyRecord) => Promise<any>,
-  raw?: AnyRecord
+  raw?: AnyRecord,
+  cacheKey?: string
 ) {
+  const loadFindMany = async (args: AnyRecord = {}) => {
+    let items = (await listFn()).filter(item => matchesWhere(item, args.where));
+    items = applyOrder(items, args.orderBy);
+    if (typeof args.skip === 'number') items = items.slice(args.skip);
+    if (typeof args.take === 'number') items = items.slice(0, args.take);
+    return Promise.all(items.map(item => enrich(item, args.include || {})));
+  };
+  const loadFindUnique = async (args: AnyRecord = {}) => {
+    const where = args.where || {};
+    const items = await listFn();
+    const item = items.find(x => matchesWhere(x, where));
+    return item ? enrich(item, args.include || {}) : null;
+  };
+  const cachedFindMany = cacheKey
+    ? cachePublicQuery(`${cacheKey}:find-many`, async (serializedArgs) =>
+        loadFindMany(JSON.parse(serializedArgs) as AnyRecord)
+      )
+    : null;
+  const cachedFindUnique = cacheKey
+    ? cachePublicQuery(`${cacheKey}:find-unique`, async (serializedArgs) =>
+        loadFindUnique(JSON.parse(serializedArgs) as AnyRecord)
+      )
+    : null;
+
   return {
     async findMany(args: AnyRecord = {}) {
-      let items = (await listFn()).filter(item => matchesWhere(item, args.where));
-      items = applyOrder(items, args.orderBy);
-      if (typeof args.skip === 'number') items = items.slice(args.skip);
-      if (typeof args.take === 'number') items = items.slice(0, args.take);
-      return Promise.all(items.map(item => enrich(item, args.include || {})));
+      if (args.publicCache && cachedFindMany) {
+        return cachedFindMany(JSON.stringify(args));
+      }
+      return loadFindMany(args);
     },
     async findUnique(args: AnyRecord = {}) {
-      const where = args.where || {};
-      const items = await listFn();
-      const item = items.find(x => (where.id ? x.id === where.id : where.slug ? x.slug === where.slug : matchesWhere(x, where)));
-      return item ? enrich(item, args.include || {}) : null;
+      if (args.publicCache && cachedFindUnique) {
+        return cachedFindUnique(JSON.stringify(args));
+      }
+      return loadFindUnique(args);
     },
     async findFirst(args: AnyRecord = {}) {
       const items = await this.findMany({ ...args, take: 1 });
@@ -748,7 +790,9 @@ function makeCollection<T extends AnyRecord>(
     },
     async create(args: AnyRecord = {}) {
       if (!raw?.create) throw new Error('Create operation is not available for this model');
-      return enrich(await raw.create(normalizeWriteData(args.data)), args.include || {});
+      const created = await raw.create(normalizeWriteData(args.data));
+      revalidatePublicSiteContent();
+      return enrich(created, args.include || {});
     },
     async update(args: AnyRecord = {}) {
       if (!raw?.update) throw new Error('Update operation is not available for this model');
@@ -763,7 +807,9 @@ function makeCollection<T extends AnyRecord>(
       const items = await listFn();
       const target = items.find(x => (where.id ? x.id === where.id : where.slug ? x.slug === where.slug : matchesWhere(x, where)));
       if (!target) throw new Error('Record not found for update');
-      return enrich(await raw.update(target.id, normalizeWriteData(args.data)) as T, args.include || {});
+      const updated = await raw.update(target.id, normalizeWriteData(args.data)) as T;
+      revalidatePublicSiteContent();
+      return enrich(updated, args.include || {});
     },
     async delete(args: AnyRecord = {}) {
       if (!raw?.delete) throw new Error('Delete operation is not available for this model');
@@ -772,6 +818,7 @@ function makeCollection<T extends AnyRecord>(
       const target = items.find(x => (where.id ? x.id === where.id : where.slug ? x.slug === where.slug : matchesWhere(x, where)));
       if (!target) throw new Error('Record not found for delete');
       await raw.delete(target.id);
+      revalidatePublicSiteContent();
       return { id: target.id };
     },
     async upsert(args: AnyRecord = {}) {
@@ -780,6 +827,7 @@ function makeCollection<T extends AnyRecord>(
       const item = existing
         ? await raw.update(existing.id, normalizeWriteData(args.update))
         : await raw.create({ ...args.create, ...(args.where?.id ? { id: args.where.id } : {}) });
+      revalidatePublicSiteContent();
       return enrich(item, args.include || {});
     },
   };
@@ -793,17 +841,58 @@ function normalizeWriteData(data: AnyRecord = {}): AnyRecord {
   return out;
 }
 
+async function loadGuestbookEntries(args: AnyRecord = {}) {
+  let items = (await guestbookStorage.list()).filter(item => matchesWhere(item, args.where));
+  items = applyOrder(items, args.orderBy);
+  if (typeof args.skip === 'number') items = items.slice(args.skip);
+  if (typeof args.take === 'number') items = items.slice(0, args.take);
+  return Promise.all(items.map(async (item) => {
+    const out = viewRecord(item);
+    if (args.publicCache) delete out.email;
+    if (args.include?.replies) {
+      let replies = (await guestbookStorage.list()).filter(r => r.parentId === item.id && matchesWhere(r, args.include.replies.where || {}));
+      replies = applyOrder(replies, args.include.replies.orderBy);
+      out.replies = replies.map((reply) => {
+        const replyView = viewRecord(reply);
+        if (args.publicCache) delete replyView.email;
+        return replyView;
+      });
+    }
+    return out;
+  }));
+}
+
+const cachedGuestbookEntries = cachePublicQuery(
+  'guestbook:find-many',
+  async (serializedArgs) => loadGuestbookEntries(JSON.parse(serializedArgs) as AnyRecord)
+);
+
+async function loadHeroSection(args: AnyRecord = {}) {
+  const hero = await heroStorage.get();
+  const item = hero || await heroStorage.upsert({});
+  const out = viewRecord(item);
+  if (args.include?.backgroundImage) out.backgroundImage = await mediaView(item.backgroundImageId);
+  return out;
+}
+
+const cachedPublicHero = cachePublicQuery(
+  'hero:find-first',
+  async (serializedArgs) => loadHeroSection(JSON.parse(serializedArgs) as AnyRecord)
+);
+
 export const db: any = {
-  memberProfile: makeCollection(() => memberStorage.listAll(), enrichMember, memberStorage),
+  memberProfile: makeCollection(() => memberStorage.listAll(), enrichMember, memberStorage, 'member-profile'),
   siteSettings: {
     async findFirst() { return viewRecord(await siteSettingsStorage.get()); },
     async upsert(args: AnyRecord = {}) {
       const current = await siteSettingsStorage.get();
       const data = normalizeWriteData(current ? args.update : args.create);
-      return viewRecord(await siteSettingsStorage.upsert(data));
+      const settings = await siteSettingsStorage.upsert(data);
+      revalidatePublicSiteContent();
+      return viewRecord(settings);
     },
   },
-  media: makeCollection(() => mediaStorage.list(), async (item) => viewRecord(item), mediaStorage),
+  media: makeCollection(() => mediaStorage.list(), async (item) => viewRecord(item), mediaStorage, 'media'),
   storySection: makeCollection(() => storyStorage.list(), async (item, include = {}) => {
     const out = viewRecord(item);
     if (include.timelineEntries || include.entries) {
@@ -817,28 +906,19 @@ export const db: any = {
       }));
     }
     return out;
-  }, storyStorage),
-  song: makeCollection(() => songStorage.list(), enrichSong, songStorage),
-  album: makeCollection(() => albumStorage.list(), enrichAlbum, albumStorage),
-  memory: makeCollection(() => memoryStorage.list(), enrichMemory, memoryStorage),
-  event: makeCollection(() => eventStorage.list(), enrichEvent, eventStorage),
-  update: makeCollection(() => updateStorage.list(), enrichUpdate, updateStorage),
-  updateCategory: makeCollection(() => updateCategoryStorage.list(), async (item) => viewRecord(item), updateCategoryStorage),
+  }, storyStorage, 'story-section'),
+  song: makeCollection(() => songStorage.list(), enrichSong, songStorage, 'song'),
+  album: makeCollection(() => albumStorage.list(), enrichAlbum, albumStorage, 'album'),
+  memory: makeCollection(() => memoryStorage.list(), enrichMemory, memoryStorage, 'memory'),
+  event: makeCollection(() => eventStorage.list(), enrichEvent, eventStorage, 'event'),
+  update: makeCollection(() => updateStorage.list(), enrichUpdate, updateStorage, 'update'),
+  updateCategory: makeCollection(() => updateCategoryStorage.list(), async (item) => viewRecord(item), updateCategoryStorage, 'update-category'),
   guestbookEntry: {
     async findMany(args: AnyRecord = {}) {
-      let items = (await guestbookStorage.list()).filter(item => matchesWhere(item, args.where));
-      items = applyOrder(items, args.orderBy);
-      if (typeof args.skip === 'number') items = items.slice(args.skip);
-      if (typeof args.take === 'number') items = items.slice(0, args.take);
-      return Promise.all(items.map(async (item) => {
-        const out = viewRecord(item);
-        if (args.include?.replies) {
-          let replies = (await guestbookStorage.list()).filter(r => r.parentId === item.id && matchesWhere(r, args.include.replies.where || {}));
-          replies = applyOrder(replies, args.include.replies.orderBy);
-          out.replies = replies.map(viewRecord);
-        }
-        return out;
-      }));
+      if (args.publicCache) {
+        return cachedGuestbookEntries(JSON.stringify(args));
+      }
+      return loadGuestbookEntries(args);
     },
     async findUnique(args: AnyRecord = {}) {
       const item = (await guestbookStorage.list()).find(x => args.where?.id ? x.id === args.where.id : false);
@@ -851,9 +931,21 @@ export const db: any = {
     async count(args: AnyRecord = {}) {
       return (await guestbookStorage.list()).filter(item => matchesWhere(item, args.where)).length;
     },
-    async create(args: AnyRecord = {}) { return viewRecord(await guestbookStorage.create(normalizeWriteData(args.data) as any)); },
-    async update(args: AnyRecord = {}) { return viewRecord(await guestbookStorage.update(args.where?.id, normalizeWriteData(args.data))); },
-    async delete(args: AnyRecord = {}) { await guestbookStorage.delete(args.where?.id); return { id: args.where?.id }; },
+    async create(args: AnyRecord = {}) {
+      const entry = await guestbookStorage.create(normalizeWriteData(args.data) as any);
+      revalidatePublicSiteContent();
+      return viewRecord(entry);
+    },
+    async update(args: AnyRecord = {}) {
+      const entry = await guestbookStorage.update(args.where?.id, normalizeWriteData(args.data));
+      revalidatePublicSiteContent();
+      return viewRecord(entry);
+    },
+    async delete(args: AnyRecord = {}) {
+      await guestbookStorage.delete(args.where?.id);
+      revalidatePublicSiteContent();
+      return { id: args.where?.id };
+    },
   },
   user: makeCollection(() => userStorage.list(), async (item) => viewRecord(item), userStorage),
   featureToggle: makeCollection(
@@ -872,15 +964,13 @@ export const db: any = {
   },
   heroSection: {
     async findFirst(args: AnyRecord = {}) {
-      const hero = await heroStorage.get();
-      const item = hero || await heroStorage.upsert({});
-      const out = viewRecord(item);
-      if (args.include?.backgroundImage) out.backgroundImage = await mediaView(item.backgroundImageId);
-      return out;
+      if (args.publicCache) return cachedPublicHero(JSON.stringify(args));
+      return loadHeroSection(args);
     },
     async upsert(args: AnyRecord = {}) {
       const data = args.update || args.create || {};
       const item = await heroStorage.upsert(normalizeWriteData(data));
+      revalidatePublicSiteContent();
       const out = viewRecord(item);
       if (args.include?.backgroundImage) out.backgroundImage = await mediaView(item.backgroundImageId);
       return out;

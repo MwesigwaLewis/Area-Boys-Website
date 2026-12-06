@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { signOut, useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, KeyRound } from 'lucide-react';
-import { Button, Card, Label, PasswordInput } from '@/components/ui';
+import { Button, Card, Label, LoadingScreen, PasswordInput } from '@/components/ui';
 
 export default function ChangePasswordPage() {
   const { data: session, status } = useSession();
@@ -64,11 +64,7 @@ export default function ChangePasswordPage() {
   };
 
   if (status === 'loading' || status === 'unauthenticated' || session?.user?.role !== 'MEMBER') {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-paper">
-        <p className="text-ink/60">Loading...</p>
-      </div>
-    );
+    return <LoadingScreen message="Loading..." />;
   }
 
   return (

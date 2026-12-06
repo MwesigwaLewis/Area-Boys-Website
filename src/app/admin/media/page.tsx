@@ -4,7 +4,7 @@ import { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
-import { Card, Button, Input, Select, SelectItem, Badge, Avatar, MediaPreview } from '@/components/ui';
+import { Card, Button, Input, Select, SelectItem, Badge, Avatar, MediaPreview, LoadingScreen } from '@/components/ui';
 import { cn, formatDate, formatFileSize, truncate } from '@/lib/utils';
 import { 
   Plus, 
@@ -21,7 +21,9 @@ import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
-  AlertCircle
+  AlertCircle,
+  Check,
+  X
 } from 'lucide-react';
 
 export default function AdminMediaPage() {
@@ -36,6 +38,9 @@ export default function AdminMediaPage() {
   const [itemsPerPage] = useState(12);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [editingMediaId, setEditingMediaId] = useState<string | null>(null);
+  const [mediaNameDraft, setMediaNameDraft] = useState('');
+  const [isRenaming, setIsRenaming] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -155,12 +160,70 @@ export default function AdminMediaPage() {
     }
   };
 
+  const startRename = (item: { id: string; filename: string; title?: string }) => {
+    setEditingMediaId(item.id);
+    setMediaNameDraft(item.title || item.filename);
+    setError(null);
+    setSuccess(null);
+  };
+
+  const handleRenameMedia = async (
+    event: React.FormEvent<HTMLFormElement>,
+    mediaId: string
+  ) => {
+    event.preventDefault();
+    const title = mediaNameDraft.trim();
+
+    if (!title) {
+      setError('Media name cannot be empty.');
+      return;
+    }
+
+    const currentItem = media.find((item) => item.id === mediaId);
+    if (currentItem && title === (currentItem.title || currentItem.filename)) {
+      setEditingMediaId(null);
+      setMediaNameDraft('');
+      return;
+    }
+
+    setIsRenaming(true);
+    setError(null);
+    setSuccess(null);
+
+    try {
+      const response = await fetch(`/api/media/${encodeURIComponent(mediaId)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title }),
+      });
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || 'Failed to rename media');
+      }
+
+      setMedia((currentMedia) =>
+        currentMedia.map((item) => item.id === mediaId ? data.data : item)
+      );
+      setEditingMediaId(null);
+      setMediaNameDraft('');
+      setSuccess('Media renamed successfully.');
+    } catch (renameError) {
+      console.error('Error renaming media:', renameError);
+      setError(renameError instanceof Error ? renameError.message : 'Failed to rename media');
+    } finally {
+      setIsRenaming(false);
+    }
+  };
+
   // Filter media
   const filteredMedia = media.filter((item) => {
-    const matchesSearch = 
-      item.filename.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (item.altText && item.altText.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      (item.caption && item.caption.toLowerCase().includes(searchQuery.toLowerCase()));
+    const query = searchQuery.toLowerCase();
+    const matchesSearch =
+      (item.title && item.title.toLowerCase().includes(query)) ||
+      item.filename.toLowerCase().includes(query) ||
+      (item.altText && item.altText.toLowerCase().includes(query)) ||
+      (item.caption && item.caption.toLowerCase().includes(query));
 
     const matchesType = typeFilter === 'all' || item.mediaType === typeFilter;
 
@@ -209,16 +272,7 @@ export default function AdminMediaPage() {
   };
 
   if (status === 'loading' || isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-paper">
-        <div className="animate-pulse text-center">
-          <div className="stamp text-stamp text-sm w-16 h-16 mx-auto mb-4 flex items-center justify-center rounded-none">
-            <span className="font-display">AB</span>
-          </div>
-          <p className="text-ink/55">Loading Media...</p>
-        </div>
-      </div>
-    );
+    return <LoadingScreen message="Loading Media..." />;
   }
 
   if (!session?.user || session.user.role !== 'ADMIN') {
@@ -330,7 +384,7 @@ export default function AdminMediaPage() {
                     {/* Media Preview */}
                     <div className="relative w-full h-48">
                       {item.mediaType === 'IMAGE' && item.url && (
-                        <MediaPreview media={item} alt={item.altText || item.filename} />
+                        <MediaPreview media={item} alt={item.altText || item.title || item.filename} />
                       )}
                       {item.mediaType === 'AUDIO' && (
                         <div className="w-full h-full bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center">
@@ -342,7 +396,7 @@ export default function AdminMediaPage() {
                           <div className="absolute inset-0 bg-gradient-to-br from-green-500 to-emerald-500 flex items-center justify-center">
                             <Video className="w-12 h-12 text-ink" />
                           </div>
-                          {item.url && <MediaPreview media={item} alt={item.altText || item.filename} controls className="relative z-10" />}
+                          {item.url && <MediaPreview media={item} alt={item.altText || item.title || item.filename} controls className="relative z-10" />}
                         </>
                       )}
                       {item.mediaType === 'DOCUMENT' && (
@@ -411,7 +465,69 @@ export default function AdminMediaPage() {
                     
                     {/* Info */}
                     <div className="p-4">
-                      <h3 className="text-ink font-medium text-sm truncate">{item.filename}</h3>
+                      {editingMediaId === item.id ? (
+                        <form
+                          onSubmit={(event) => handleRenameMedia(event, item.id)}
+                          className="flex items-center gap-1"
+                        >
+                          <Input
+                            autoFocus
+                            required
+                            maxLength={255}
+                            aria-label={`New name for ${item.title || item.filename}`}
+                            value={mediaNameDraft}
+                            onChange={(event) => setMediaNameDraft(event.target.value)}
+                            className="min-w-0"
+                          />
+                          <Button
+                            type="submit"
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 shrink-0"
+                            disabled={isRenaming}
+                            aria-label="Save media name"
+                            title="Save media name"
+                          >
+                            <Check className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 shrink-0"
+                            disabled={isRenaming}
+                            onClick={() => {
+                              setEditingMediaId(null);
+                              setMediaNameDraft('');
+                            }}
+                            aria-label="Cancel renaming"
+                            title="Cancel"
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        </form>
+                      ) : (
+                        <div className="flex items-center gap-1">
+                          <h3
+                            className="min-w-0 flex-1 truncate text-sm font-medium text-ink"
+                            title={item.title || item.filename}
+                          >
+                            {item.title || item.filename}
+                          </h3>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 shrink-0"
+                            disabled={isRenaming}
+                            onClick={() => startRename(item)}
+                            aria-label={`Rename ${item.title || item.filename}`}
+                            title="Rename media"
+                          >
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      )}
                       {item.altText && (
                         <p className="text-ink/60 text-xs truncate">{item.altText}</p>
                       )}

@@ -12,7 +12,7 @@ export default function GroupPhotoSection() {
           <div className="bg-paper-white p-3 pb-8 md:p-4 md:pb-10 border border-ink/15 shadow-[0_16px_36px_-18px_rgba(42,36,25,0.45)] -rotate-[0.3deg]">
             <div className="relative w-full aspect-[4/3] overflow-hidden border border-ink/10">
               <Image
-                src="/photos/area-boys-group.jpeg"
+                src="/photos/area-boys-group.jpg"
                 alt="Some of The Area Boys members"
                 fill
                 className="object-cover"

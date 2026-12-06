@@ -30,11 +30,6 @@ export function Footer({
   const siteName = siteSettings?.siteName || SITE_CONFIG.name;
   const siteTagline = siteSettings?.siteTagline || SITE_CONFIG.tagline;
   const siteDescription = siteSettings?.siteDescription || SITE_CONFIG.description;
-  const logoUrl = siteSettings?.logoUrl && (
-    siteSettings.logoUrl.startsWith('/') && !siteSettings.logoUrl.startsWith('//')
-      ? siteSettings.logoUrl
-      : /^https?:\/\//i.test(siteSettings.logoUrl) ? siteSettings.logoUrl : undefined
-  );
   const links = FOOTER_LINKS.filter((item) =>
     featureFlags[item.feature] && (item.feature !== 'band' || featureFlags.member_profiles)
   );
@@ -48,11 +43,14 @@ export function Footer({
           {/* Brand */}
           <div className="space-y-3">
             <div className="flex items-center gap-3">
-              <div className="stamp text-stamp text-xs w-10 h-10 items-center justify-center rounded-none">
-                {logoUrl
-                  ? <Image src={logoUrl} alt={siteName} width={40} height={40} unoptimized className="h-full w-full object-contain" />
-                  : 'AB'}
-              </div>
+              <Image
+                src="/logo.png"
+                alt={siteName}
+                width={1080}
+                height={589}
+                sizes="80px"
+                className="h-auto w-20 shrink-0 object-contain"
+              />
               <div className="flex flex-col leading-tight">
                 <span className="font-display uppercase text-ink">{siteName}</span>
                 <span className="hand text-ballpoint text-base -mt-1">{siteTagline}</span>

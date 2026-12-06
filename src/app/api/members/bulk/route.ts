@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { auth } from '@/lib/auth';
 import { memberStorage, userStorage } from '@/lib/storage';
+import { revalidatePublicSiteContent } from '@/lib/public-content-cache';
 
 const BulkMemberSchema = z.object({
   password: z.string().min(8).max(128),
@@ -112,6 +113,7 @@ export async function POST(request: NextRequest) {
           }
         }
 
+        if (created.length > 0) revalidatePublicSiteContent();
         return NextResponse.json(
           {
             success: false,
@@ -123,6 +125,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    revalidatePublicSiteContent();
     return NextResponse.json(
       { success: true, data: { created } },
       { status: 201 }

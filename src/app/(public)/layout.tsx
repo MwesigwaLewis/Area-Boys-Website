@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from 'next';
+import { cookies } from 'next/headers';
 import { GoogleAnalytics } from '@next/third-parties/google';
 import { Footer, Header } from '@/components/layout';
+import { SiteBootSequence } from '@/components/layout/SiteBootSequence';
 import { SITE_CONFIG } from '@/lib/constants';
 import { getPublicSiteConfig, type PublicBrandSettings } from '@/lib/public-site-config';
 
@@ -76,9 +78,9 @@ export async function generateMetadata(): Promise<Metadata> {
       },
     },
     icons: {
-      icon: getAbsoluteUrl(siteSettings?.faviconUrl, '/favicon.ico'),
-      shortcut: '/favicon-16x16.png',
-      apple: '/apple-touch-icon.png',
+      icon: '/logo.png',
+      shortcut: '/logo.png',
+      apple: '/logo.png',
     },
     ...(verification ? { verification: { google: verification } } : {}),
   };
@@ -96,6 +98,8 @@ export async function generateViewport(): Promise<Viewport> {
 }
 
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
+  const cookieStore = await cookies();
+  const showBootSequence = cookieStore.get('area-boys-booted')?.value !== '1';
   const { featureFlags, siteSettings } = await getPublicSiteConfig();
   const siteName = siteSettings?.siteName || SITE_CONFIG.name;
   const siteDescription = siteSettings?.siteDescription || SITE_CONFIG.description;
@@ -105,7 +109,7 @@ export default async function PublicLayout({ children }: { children: React.React
     siteDescription: siteSettings.siteDescription,
     logoUrl: siteSettings.logoUrl,
   } : null;
-  const logo = getAbsoluteUrl(siteSettings?.logoUrl, '/images/logo.jpg');
+  const logo = getAbsoluteUrl('/logo.png', '/logo.png');
   const analyticsId = siteSettings?.googleAnalytics ?? process.env.NEXT_PUBLIC_GOOGLE_ANALYTICS;
   const validAnalyticsId = analyticsId && /^G-[A-Z0-9]+$/i.test(analyticsId) ? analyticsId : undefined;
   if (analyticsId && !validAnalyticsId) console.error('Invalid Google Analytics ID in site settings');
@@ -144,6 +148,7 @@ export default async function PublicLayout({ children }: { children: React.React
   return (
     <div className="min-h-screen bg-paper" style={themeStyle}>
       <Header featureFlags={featureFlags} siteSettings={brandSettings} />
+      <SiteBootSequence show={showBootSequence} siteName={siteName} />
       {children}
       <Footer featureFlags={featureFlags} siteSettings={brandSettings} />
       <script

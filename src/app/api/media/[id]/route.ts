@@ -113,6 +113,13 @@ export async function PUT(
     
     const body = await request.json();
     const validatedData = UpdateMediaSchema.parse(body);
+
+    if (validatedData.title !== undefined && session.user.role !== 'ADMIN') {
+      return NextResponse.json(
+        { success: false, error: ERROR_MESSAGES.AUTH.UNAUTHORIZED },
+        { status: 403 }
+      );
+    }
     
     const updatedMedia = await storage.media.update({
       where: { id },
@@ -125,7 +132,7 @@ export async function PUT(
     return NextResponse.json({
       success: true,
       data: updatedMedia,
-      message: SUCCESS_MESSAGES.MEDIA.UPLOADED,
+      message: SUCCESS_MESSAGES.MEDIA.UPDATED,
     });
   } catch (error) {
     console.error('Error updating media:', error);

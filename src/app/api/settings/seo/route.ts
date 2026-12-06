@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { seoMetadataStorage } from '@/lib/storage';
+import { revalidatePublicSiteContent } from '@/lib/public-content-cache';
 import { z } from 'zod';
 import { ERROR_MESSAGES } from '@/lib/constants';
 
@@ -52,6 +53,7 @@ export async function PUT(request: NextRequest) {
           ...validatedData,
         } as any); // createdAt/updatedAt are auto-generated internally (see createGenericStorage.create) despite the stricter compile-time signature
 
+    revalidatePublicSiteContent();
     return NextResponse.json({ success: true, data: record, message: 'SEO settings updated successfully' });
   } catch (error) {
     if (error instanceof z.ZodError) {

@@ -1,3 +1,4 @@
+import { LoadingScreen } from '@/components/ui';
 import db from '@/lib/db-helpers';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
@@ -6,42 +7,37 @@ import { getPublicSiteConfig, isPublicFeatureEnabled } from '@/lib/public-site-c
 
 // Loading fallback
 function Loading() {
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-paper">
-      <div className="animate-pulse text-center">
-        <div className="stamp text-stamp text-sm w-16 h-16 mx-auto mb-4 flex items-center justify-center rounded-none">
-          <span className="font-display">AB</span>
-        </div>
-        <p className="text-ink/50 font-display uppercase text-xs tracking-widest">Marking the register...</p>
-      </div>
-    </div>
-  );
+  return <LoadingScreen message="Marking the register..." />;
 }
 
 // Async components
 async function HomePageContent() {
   const { featureFlags, siteSettings } = await getPublicSiteConfig();
   const [heroSection, featuredMembers, featuredSongs, featuredMemories, upcomingEvents] = await Promise.all([
-    db.heroSection.findFirst({ include: { backgroundImage: true } }),
+    db.heroSection.findFirst({ publicCache: true, include: { backgroundImage: true } }),
     featureFlags.band && featureFlags.member_profiles ? db.memberProfile.findMany({
+      publicCache: true,
       where: { isPublic: true, status: 'ACTIVE', featured: true },
       include: { profilePhoto: featureFlags.member_photos },
       orderBy: { orderIndex: 'asc' },
       take: 6,
     }) : Promise.resolve([]),
     featureFlags.music ? db.song.findMany({
+      publicCache: true,
       where: { isPublic: true, isFeatured: true },
       include: { artwork: true, album: true },
       orderBy: { orderIndex: 'asc' },
       take: 6,
     }) : Promise.resolve([]),
     featureFlags.memories ? db.memory.findMany({
+      publicCache: true,
       where: { isPublic: true, isFeatured: true },
       include: { mainImage: true },
       orderBy: { orderIndex: 'asc' },
       take: 6,
     }) : Promise.resolve([]),
     featureFlags.events ? db.event.findMany({
+      publicCache: true,
       where: { isPublic: true, status: 'UPCOMING' },
       include: { mainImage: true },
       orderBy: { startDate: 'asc' },

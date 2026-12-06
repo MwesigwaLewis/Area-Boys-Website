@@ -3,23 +3,14 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Button, Card, Badge } from '@/components/ui';
+import { Button, Card, Badge, LoadingScreen } from '@/components/ui';
 import { cn, formatDate } from '@/lib/utils';
 import { ArrowLeft, Calendar, User } from 'lucide-react';
 import { getPublicSiteConfig } from '@/lib/public-site-config';
 
 // Loading fallback
 function Loading() {
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-paper">
-      <div className="animate-pulse text-center">
-        <div className="stamp text-stamp text-sm w-16 h-16 mx-auto mb-4 flex items-center justify-center rounded-none">
-          <span className="font-display">AB</span>
-        </div>
-        <p className="text-ink/50 font-display uppercase text-xs tracking-widest">Reading the notice...</p>
-      </div>
-    </div>
-  );
+  return <LoadingScreen message="Reading the notice..." />;
 }
 
 // Async component
@@ -28,7 +19,8 @@ async function UpdatePageContent({ slug }: { slug: string }) {
   if (!featureFlags.updates) notFound();
 
   const update = await db.update.findUnique({
-    where: { slug },
+    publicCache: true,
+    where: { slug, isPublic: true },
     include: {
       mainImage: true,
       ...(featureFlags.band && featureFlags.member_profiles ? {
@@ -44,6 +36,7 @@ async function UpdatePageContent({ slug }: { slug: string }) {
 
   // Related updates: other public posts, most recent first, current one excluded.
   const otherUpdates = await db.update.findMany({
+    publicCache: true,
     where: { isPublic: true },
     include: { mainImage: true },
     orderBy: [{ publishDate: 'desc' }, { orderIndex: 'asc' }],

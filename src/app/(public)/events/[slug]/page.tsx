@@ -3,23 +3,14 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Button, Card } from '@/components/ui';
+import { Button, Card, LoadingScreen } from '@/components/ui';
 import { cn, formatDate } from '@/lib/utils';
 import { ArrowLeft, Calendar, Clock, MapPin, Music } from 'lucide-react';
 import { getPublicSiteConfig } from '@/lib/public-site-config';
 
 // Loading fallback
 function Loading() {
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-paper">
-      <div className="animate-pulse text-center">
-        <div className="stamp text-stamp text-sm w-16 h-16 mx-auto mb-4 flex items-center justify-center rounded-none">
-          <span className="font-display">AB</span>
-        </div>
-        <p className="text-ink/50 font-display uppercase text-xs tracking-widest">Checking the venue...</p>
-      </div>
-    </div>
-  );
+  return <LoadingScreen message="Checking the venue..." />;
 }
 
 const STATUS_STYLE: Record<string, string> = {
@@ -34,7 +25,8 @@ async function EventPageContent({ slug }: { slug: string }) {
   if (!featureFlags.events) notFound();
 
   const event = await db.event.findUnique({
-    where: { slug },
+    publicCache: true,
+    where: { slug, isPublic: true },
     include: {
       mainImage: true,
       ...(featureFlags.band && featureFlags.member_profiles ? { members: {

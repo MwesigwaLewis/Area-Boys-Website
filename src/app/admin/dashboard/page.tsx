@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
-import { Card, Button, Badge } from '@/components/ui';
+import { Card, Button, Badge, LoadingScreen } from '@/components/ui';
 import { formatBytes, formatDate } from '@/lib/utils';
 import {
   Users,
@@ -197,16 +197,7 @@ export default function AdminDashboardPage() {
   };
 
   if (status === 'loading' || isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-paper">
-        <div className="animate-pulse text-center">
-          <div className="stamp text-stamp text-sm w-16 h-16 mx-auto mb-4 flex items-center justify-center rounded-none">
-            <span className="font-display">AB</span>
-          </div>
-          <p className="text-ink/50 font-display uppercase text-xs tracking-widest">Opening the register...</p>
-        </div>
-      </div>
-    );
+    return <LoadingScreen message="Opening the register..." />;
   }
 
   if (!session?.user || session.user.role !== 'ADMIN') {

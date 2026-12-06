@@ -1,3 +1,4 @@
+import { LoadingScreen } from '@/components/ui';
 import db from '@/lib/db-helpers';
 import { Suspense } from 'react';
 import { StoryTimeline } from '@/components/sections';
@@ -6,16 +7,7 @@ import { notFound } from 'next/navigation';
 
 // Loading fallback
 function Loading() {
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-paper">
-      <div className="animate-pulse text-center">
-        <div className="stamp text-stamp text-sm w-16 h-16 mx-auto mb-4 flex items-center justify-center rounded-none">
-          <span className="font-display">AB</span>
-        </div>
-        <p className="text-ink/50 font-display uppercase text-xs tracking-widest">Turning the page...</p>
-      </div>
-    </div>
-  );
+  return <LoadingScreen message="Turning the page..." />;
 }
 
 // Async component
@@ -23,6 +15,7 @@ async function StoryPageContent() {
   if (!(await isPublicFeatureEnabled('story'))) notFound();
 
   const storySection = await db.storySection.findFirst({
+    publicCache: true,
     where: { isActive: true },
     include: {
       timelineEntries: {

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
-import { Card, Button, Input, Label, Textarea, Select, SelectItem, Checkbox, Badge, PasswordInput } from '@/components/ui';
+import { Card, Button, Input, Label, Textarea, Select, SelectItem, Checkbox, Badge, PasswordInput, LoadingScreen } from '@/components/ui';
 import { MediaUploadField } from '@/components/forms';
 import { ArrowLeft, Save, X, User, Camera, AlertCircle } from 'lucide-react';
 
@@ -34,16 +34,7 @@ export default function AdminAddMemberPage() {
 
   // Check authentication
   if (status === 'loading') {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-paper">
-        <div className="animate-pulse text-center">
-          <div className="stamp text-stamp text-sm w-16 h-16 mx-auto mb-4 flex items-center justify-center rounded-none">
-            <span className="font-display">AB</span>
-          </div>
-          <p className="text-ink/55">Loading...</p>
-        </div>
-      </div>
-    );
+    return <LoadingScreen message="Loading..." />;
   }
 
   if (status === 'unauthenticated') {

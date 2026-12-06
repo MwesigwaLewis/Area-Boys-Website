@@ -3,23 +3,14 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Button, Card, MediaPreview } from '@/components/ui';
+import { Button, Card, MediaPreview, LoadingScreen } from '@/components/ui';
 import { formatDate } from '@/lib/utils';
 import { ArrowLeft, Calendar, MapPin, Music, MapPin as PinIcon } from 'lucide-react';
 import { getPublicSiteConfig } from '@/lib/public-site-config';
 
 // Loading fallback
 function Loading() {
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-paper">
-      <div className="animate-pulse text-center">
-        <div className="stamp text-stamp text-sm w-16 h-16 mx-auto mb-4 flex items-center justify-center rounded-none">
-          <span className="font-display">AB</span>
-        </div>
-        <p className="text-ink/50 font-display uppercase text-xs tracking-widest">Unpinning the photo...</p>
-      </div>
-    </div>
-  );
+  return <LoadingScreen message="Unpinning the photo..." />;
 }
 
 // Async component
@@ -28,7 +19,8 @@ async function MemoryPageContent({ slug }: { slug: string }) {
   if (!featureFlags.memories) notFound();
 
   const memory = await db.memory.findUnique({
-    where: { slug },
+    publicCache: true,
+    where: { slug, isPublic: true },
     include: {
       mainImage: true,
       ...(featureFlags.band && featureFlags.member_profiles ? { members: {

@@ -3,23 +3,14 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Button, Card } from '@/components/ui';
+import { Button, Card, LoadingScreen } from '@/components/ui';
 import { cn, formatDate, getInitials } from '@/lib/utils';
 import { Music, School, Calendar, ArrowLeft, Users, MapPin } from 'lucide-react';
 import { getPublicSiteConfig } from '@/lib/public-site-config';
 
 // Loading fallback
 function Loading() {
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-paper">
-      <div className="animate-pulse text-center">
-        <div className="stamp text-stamp text-sm w-16 h-16 mx-auto mb-4 flex items-center justify-center rounded-none">
-          <span className="font-display">AB</span>
-        </div>
-        <p className="text-ink/50 font-display uppercase text-xs tracking-widest">Pulling the file...</p>
-      </div>
-    </div>
-  );
+  return <LoadingScreen message="Pulling the file..." />;
 }
 
 // Async component
@@ -28,11 +19,11 @@ async function MemberProfilePageContent({ slug }: { slug: string }) {
   if (!featureFlags.band || !featureFlags.member_profiles) notFound();
 
   const member = await db.memberProfile.findUnique({
-    where: { slug },
+    publicCache: true,
+    where: { slug, isPublic: true, status: 'ACTIVE' },
     include: {
-      user: true,
       profilePhoto: featureFlags.member_photos,
-      ...(featureFlags.member_photos ? { additionalPhotos: true } : {}),
+      ...(featureFlags.member_photos ? { additionalPhotos: 'public' } : {}),
       ...(featureFlags.social_links ? { socialMedia: true } : {}),
       ...(featureFlags.music ? {
         musicContributions: {

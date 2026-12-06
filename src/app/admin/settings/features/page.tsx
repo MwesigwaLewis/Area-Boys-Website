@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
-import { Card, Button, Input, Label, Select, SelectItem, Checkbox, Badge, Switch } from '@/components/ui';
+import { Card, Button, Input, Label, Select, SelectItem, Checkbox, Badge, Switch, LoadingScreen } from '@/components/ui';
 import { ArrowLeft, Save, X, ToggleLeft, ToggleRight, Search, Grid3X3, List, AlertCircle, Trash2 } from 'lucide-react';
 
 export default function AdminFeatureTogglesPage() {
@@ -109,16 +109,7 @@ export default function AdminFeatureTogglesPage() {
   });
 
   if (status === 'loading' || isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-paper">
-        <div className="animate-pulse text-center">
-          <div className="stamp text-stamp text-sm w-16 h-16 mx-auto mb-4 flex items-center justify-center rounded-none">
-            <span className="font-display">AB</span>
-          </div>
-          <p className="text-ink/55">Loading Features...</p>
-        </div>
-      </div>
-    );
+    return <LoadingScreen message="Loading Features..." />;
   }
 
   if (!session?.user || session.user.role !== 'ADMIN') {
