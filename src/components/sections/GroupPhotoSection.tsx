@@ -12,8 +12,8 @@ export default function GroupPhotoSection() {
           <div className="bg-paper-white p-3 pb-8 md:p-4 md:pb-10 border border-ink/15 shadow-[0_16px_36px_-18px_rgba(42,36,25,0.45)] -rotate-[0.3deg]">
             <div className="relative w-full aspect-[4/3] overflow-hidden border border-ink/10">
               <Image
-                src="/photos/area-boys-group.jpg"
-                alt="The Area Boys members together in matching jerseys, holding their instruments"
+                src="/photos/area-boys-group.jpeg"
+                alt="Some of The Area Boys members"
                 fill
                 className="object-cover"
                 sizes="(max-width: 768px) 100vw, 700px"
@@ -21,7 +21,7 @@ export default function GroupPhotoSection() {
               />
             </div>
             <p className="hand text-ink text-2xl text-center mt-5">
-              geared up and ready to play
+              the area boys
             </p>
           </div>
         </div>
