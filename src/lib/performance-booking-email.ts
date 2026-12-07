@@ -1,5 +1,3 @@
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { Resend } from 'resend';
 import {
   performanceBookingSettingsStorage,
@@ -12,7 +10,6 @@ import { SITE_CONFIG } from '@/lib/constants';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_BCC_RECIPIENTS = 49;
-const LOGO_CONTENT_ID = 'area-boys-logo';
 const DEFAULT_BRAND_COLORS = {
   primary: '#2A2419',
   secondary: '#F3EAD1',
@@ -49,15 +46,6 @@ function getSiteAssetUrl(path: string): string {
   return new URL(path, baseUrl).toString();
 }
 
-async function getLogoAttachment() {
-  return {
-    filename: 'logo.png',
-    content: await readFile(join(process.cwd(), 'public', 'logo.png')),
-    contentType: 'image/png',
-    contentId: LOGO_CONTENT_ID,
-  };
-}
-
 async function getPerformanceBookingBrand(): Promise<PerformanceBookingBrand> {
   const siteSettings = await siteSettingsStorage.get();
   return {
@@ -75,7 +63,7 @@ function createBrandedEmailHtml(
   content: string
 ): string {
   const siteUrl = escapeHtml(getSiteAssetUrl('/'));
-  const logoUrl = `cid:${LOGO_CONTENT_ID}`;
+  const logoUrl = escapeHtml(getSiteAssetUrl('/logo.png'));
 
   return `<!doctype html>
 <html lang="en">
@@ -107,6 +95,9 @@ function createBrandedEmailHtml(
               <td align="center" style="padding:18px 24px;background-color:#f5f1e7;border-top:1px solid #e6e2d9;">
                 <p style="margin:0;color:#6b7280;font-size:12px;line-height:1.6;">
                   ${escapeHtml(brand.name)} · <a href="${siteUrl}" style="color:${brand.primary};text-decoration:underline;">Visit our website</a>
+                </p>
+                <p>
+                  Do not reply to this email. This message was sent from an unmonitored address.
                 </p>
               </td>
             </tr>
@@ -240,7 +231,6 @@ export async function sendPerformanceBookingNotification(booking: PerformanceBoo
     `Website: ${SITE_CONFIG.url}`,
   ].join('\n');
   const html = createPerformanceBookingHtml(booking, brand);
-  const logoAttachment = await getLogoAttachment();
 
   for (const bcc of batches) {
     const { error } = await resend.emails.send({
@@ -250,7 +240,6 @@ export async function sendPerformanceBookingNotification(booking: PerformanceBoo
       subject: `Performance request from ${booking.name}`,
       text,
       html,
-      attachments: [logoAttachment],
     });
     if (error) throw new Error(error.message);
   }
@@ -334,7 +323,6 @@ export async function sendPerformanceBookingReply(
   ].join('\n');
 
   const resend = new Resend(apiKey);
-  const logoAttachment = await getLogoAttachment();
   const { error } = await resend.emails.send({
     from: `The Area Boys <${contactFromEmail}>`,
     to: booking.email,
@@ -345,7 +333,6 @@ export async function sendPerformanceBookingReply(
       `${brand.name} has responded to your performance request.`,
       content
     ),
-    attachments: [logoAttachment],
   });
   if (error) throw new Error(error.message);
 }
