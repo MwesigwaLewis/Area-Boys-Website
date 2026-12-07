@@ -1,4 +1,3 @@
-import db from '@/lib/db-helpers';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { Guestbook } from '@/components/sections';
@@ -25,19 +24,6 @@ async function ContactPageContent() {
   const contactEmail = featureFlags.contact_email ? siteSettings?.contactEmail : undefined;
   const contactPhone = featureFlags.contact_whatsapp ? siteSettings?.contactPhone : undefined;
   const whatsappUrl = contactPhone ? getWhatsAppUrl(contactPhone) : null;
-
-  const guestbookEntries = featureFlags.guestbook ? await db.guestbookEntry.findMany({
-      publicCache: true,
-      where: { isApproved: true, isPublic: true, parentId: null },
-      include: {
-        replies: {
-          where: { isApproved: true, isPublic: true },
-          orderBy: { createdAt: 'asc' },
-        },
-      },
-      orderBy: { createdAt: 'desc' },
-      take: 20,
-    }) : [];
 
   return (
     <div>
@@ -112,23 +98,7 @@ async function ContactPageContent() {
 
       {/* Guestbook Section */}
       {featureFlags.guestbook && <Guestbook
-        entries={guestbookEntries.map((e: any) => ({
-          id: e.id,
-          name: e.name,
-          message: e.message,
-          isApproved: e.isApproved,
-          isPublic: e.isPublic,
-          createdAt: e.createdAt,
-          replies: e.replies.map((r: any) => ({
-            id: r.id,
-            name: r.name,
-            email: r.email || undefined,
-            message: r.message,
-            isApproved: r.isApproved,
-            isPublic: r.isPublic,
-            createdAt: r.createdAt,
-          })),
-        }))}
+        entries={[]}
         allowSubmissions={true}
       />}
     </div>

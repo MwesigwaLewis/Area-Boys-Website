@@ -32,10 +32,10 @@ export async function GET(request: NextRequest) {
             isApproved: isApproved ? true : undefined,
             isPublic: isPublic ? true : undefined,
           }
-        : { isApproved: true, isPublic: true },
+        : { isPublic: true },
       include: {
         replies: {
-          where: isAdmin ? {} : { isApproved: true, isPublic: true },
+          where: isAdmin ? {} : { isPublic: true },
           orderBy: { createdAt: 'asc' },
         },
       },

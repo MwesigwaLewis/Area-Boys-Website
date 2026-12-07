@@ -1,21 +1,32 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { z } from 'zod';
 import { Card, Button, Input, Textarea, Label } from '@/components/ui';
 import { formatRelativeDate } from '@/lib/utils';
-import { User, Clock, Send } from 'lucide-react';
+import { ChevronLeft, ChevronRight, User, Clock, Send } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 
-interface GuestbookEntry {
-  id: string;
-  name: string;
-  email?: string | null;
-  message: string;
-  isApproved: boolean;
-  isPublic: boolean;
-  createdAt: Date;
-  replies?: GuestbookEntry[];
-}
+const guestbookReplySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  email: z.string().nullable().optional(),
+  message: z.string(),
+  isApproved: z.boolean(),
+  isPublic: z.boolean(),
+  createdAt: z.union([z.string(), z.date()]),
+});
+
+const guestbookEntrySchema = guestbookReplySchema.extend({
+  replies: z.array(guestbookReplySchema).optional(),
+});
+
+const guestbookResponseSchema = z.object({
+  success: z.literal(true),
+  data: z.array(guestbookEntrySchema),
+});
+
+type GuestbookEntry = z.infer<typeof guestbookEntrySchema>;
 
 interface GuestbookProps {
   entries: GuestbookEntry[];
@@ -30,6 +41,10 @@ export default function Guestbook({
   const [entries, setEntries] = useState<GuestbookEntry[]>(initialEntries);
   const [newEntry, setNewEntry] = useState({ name: '', email: '', message: '' });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isLoadingEntries, setIsLoadingEntries] = useState(initialEntries.length === 0);
+  const [entriesError, setEntriesError] = useState<string | null>(null);
+  const [entriesReloadKey, setEntriesReloadKey] = useState(0);
+  const [currentPage, setCurrentPage] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -43,7 +58,48 @@ export default function Guestbook({
     }
   }, [session]);
 
-  const displayEntries = entries.filter((entry) => entry.isApproved && entry.isPublic);
+  useEffect(() => {
+    let active = true;
+    const loadEntries = async () => {
+      setIsLoadingEntries(true);
+      setEntriesError(null);
+      try {
+        const response = await fetch('/api/guestbook', { cache: 'no-store' });
+        const payload: unknown = await response.json();
+        if (!response.ok) {
+          const errorPayload = z.object({ error: z.string().optional() }).safeParse(payload);
+          throw new Error(errorPayload.success && errorPayload.data.error
+            ? errorPayload.data.error
+            : 'Could not load guestbook messages.');
+        }
+
+        const parsed = guestbookResponseSchema.safeParse(payload);
+        if (!parsed.success) throw new Error('The server returned invalid guestbook data.');
+        if (active) {
+          const fetchedEntries = parsed.data.data;
+          const fetchedIds = new Set(fetchedEntries.map((entry) => entry.id));
+          setEntries((current) => [
+            ...fetchedEntries,
+            ...current.filter((entry) => !fetchedIds.has(entry.id)),
+          ]);
+          setCurrentPage(1);
+        }
+      } catch (loadError) {
+        if (active) {
+          setEntriesError(loadError instanceof Error ? loadError.message : 'Could not load guestbook messages.');
+        }
+      } finally {
+        if (active) setIsLoadingEntries(false);
+      }
+    };
+
+    void loadEntries();
+    return () => {
+      active = false;
+    };
+  }, [entriesReloadKey]);
+
+  const displayEntries = entries.filter((entry) => entry.isPublic);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -70,9 +126,13 @@ export default function Guestbook({
         throw new Error(result.error || 'Failed to submit entry');
       }
 
-      // The API wraps the created entry as { success, data, message } —
-      // unwrap it before adding to local state, or the new row renders blank.
-      setEntries([result.data, ...entries]);
+      const createdEntry = guestbookEntrySchema.safeParse(result.data);
+      if (!createdEntry.success) throw new Error('The server returned invalid guestbook data.');
+      setEntries((current) => [
+        createdEntry.data,
+        ...current.filter((entry) => entry.id !== createdEntry.data.id),
+      ]);
+      setCurrentPage(1);
       setNewEntry((prev) => ({ ...prev, message: '' }));
       setSuccess(result.message || 'Your message is now live in the guestbook.');
     } catch (err) {
@@ -85,6 +145,10 @@ export default function Guestbook({
   const sortedEntries = [...displayEntries].sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   );
+  const pageSize = 10;
+  const totalPages = Math.max(1, Math.ceil(sortedEntries.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const visibleEntries = sortedEntries.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   return (
     <section className="section bg-paper">
@@ -168,12 +232,31 @@ export default function Guestbook({
         )}
 
         {/* Entries List — register rows */}
+        {entriesError && (
+          <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 border border-stamp/30 bg-stamp/5 p-3 text-sm text-stamp">
+            <p>{entriesError}</p>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setEntriesReloadKey((key) => key + 1)}
+            >
+              Retry loading messages
+            </Button>
+          </div>
+        )}
         <div>
           {sortedEntries.length === 0 ? (
-            <p className="text-ink/40 text-sm">No messages yet. Be the first to sign the register.</p>
+            <p className="text-ink/40 text-sm">
+              {isLoadingEntries
+                ? 'Loading messages...'
+                : entriesError
+                  ? 'Guestbook messages are temporarily unavailable.'
+                  : 'No messages yet. Be the first to sign the register.'}
+            </p>
           ) : (
             <div className="space-y-5 max-w-2xl">
-              {sortedEntries.map((entry) => (
+              {visibleEntries.map((entry) => (
                 <Card key={entry.id} variant="default" className="p-5">
                   <div className="flex items-start gap-4">
                     <div className="w-11 h-11 rounded-full bg-uniform-light border border-uniform/30 flex items-center justify-center shrink-0">
@@ -214,6 +297,41 @@ export default function Guestbook({
             </div>
           )}
         </div>
+
+        {sortedEntries.length > 0 && (
+          <nav className="mt-6 flex max-w-2xl flex-wrap items-center justify-between gap-3" aria-label="Guestbook pages">
+            <p className="text-sm text-ink/55">
+              Showing {(safePage - 1) * pageSize + 1}–{Math.min(safePage * pageSize, sortedEntries.length)} of {sortedEntries.length}
+            </p>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={safePage === 1}
+                onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+                aria-label="Previous guestbook page"
+              >
+                <ChevronLeft className="h-4 w-4 sm:mr-1" />
+                <span className="hidden sm:inline">Previous</span>
+              </Button>
+              <span className="min-w-20 text-center text-xs text-ink/55">
+                Page {safePage} of {totalPages}
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={safePage === totalPages}
+                onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}
+                aria-label="Next guestbook page"
+              >
+                <span className="hidden sm:inline">Next</span>
+                <ChevronRight className="h-4 w-4 sm:ml-1" />
+              </Button>
+            </div>
+          </nav>
+        )}
       </div>
     </section>
   );
