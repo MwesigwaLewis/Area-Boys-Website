@@ -3,8 +3,15 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { Guestbook } from '@/components/sections';
 import { Card, LoadingScreen } from '@/components/ui';
-import { Mail, Phone, MapPin } from 'lucide-react';
+import { Mail, MapPin } from 'lucide-react';
+import SocialLinkIcon from '@/components/SocialLinkIcon';
+import { PerformanceBookingForm } from '@/components/events/PerformanceBookingForm';
 import { getPublicSiteConfig } from '@/lib/public-site-config';
+
+function getWhatsAppUrl(phone: string): string | null {
+  const digits = phone.replace(/\D/g, '');
+  return /^[1-9]\d{6,14}$/.test(digits) ? `https://wa.me/${digits}` : null;
+}
 
 // Loading fallback
 function Loading() {
@@ -15,6 +22,9 @@ function Loading() {
 async function ContactPageContent() {
   const { featureFlags, siteSettings } = await getPublicSiteConfig();
   if (!featureFlags.contact) notFound();
+  const contactEmail = featureFlags.contact_email ? siteSettings?.contactEmail : undefined;
+  const contactPhone = featureFlags.contact_whatsapp ? siteSettings?.contactPhone : undefined;
+  const whatsappUrl = contactPhone ? getWhatsAppUrl(contactPhone) : null;
 
   const guestbookEntries = featureFlags.guestbook ? await db.guestbookEntry.findMany({
       publicCache: true,
@@ -47,29 +57,35 @@ async function ContactPageContent() {
                 <Mail className="w-6 h-6 text-ballpoint" />
               </div>
               <h3 className="text-lg text-ink mb-1">Email Us</h3>
-              <p className="text-ink/55 text-sm mb-3">For bookings, inquiries, or just to say hello</p>
-              {siteSettings?.contactEmail ? (
-                <a href={`mailto:${siteSettings.contactEmail}`} className="text-ballpoint underline underline-offset-4 hover:text-stamp transition-colors text-sm">
-                  {siteSettings.contactEmail}
+              <p className="text-ink/55 text-sm mb-3">For general questions or just to say hello</p>
+              {contactEmail ? (
+                <a href={`mailto:${contactEmail}`} className="text-ballpoint underline underline-offset-4 hover:text-stamp transition-colors text-sm">
+                  {contactEmail}
                 </a>
               ) : (
-                <p className="text-ink/35 text-sm">Not set up yet</p>
+                <p className="text-ink/35 text-sm">
+                  {featureFlags.contact_email ? 'Not set up yet' : 'Email contact is currently unavailable'}
+                </p>
               )}
             </Card>
 
-            {/* Phone Card */}
+            {/* WhatsApp Card */}
             <Card variant="default" className="p-6 rotate-1">
               <div className="w-12 h-12 border-2 border-uniform flex items-center justify-center mb-4">
-                <Phone className="w-6 h-6 text-uniform" />
+                <SocialLinkIcon platform="whatsapp" className="w-6 h-6 text-uniform" />
               </div>
-              <h3 className="text-lg text-ink mb-1">Call Us</h3>
-              <p className="text-ink/55 text-sm mb-3">For urgent matters</p>
-              {siteSettings?.contactPhone ? (
-                <a href={`tel:${siteSettings.contactPhone}`} className="text-ballpoint underline underline-offset-4 hover:text-stamp transition-colors text-sm">
-                  {siteSettings.contactPhone}
+              <h3 className="text-lg text-ink mb-1">WhatsApp Us</h3>
+              <p className="text-ink/55 text-sm mb-3">Chat with us on WhatsApp</p>
+              {contactPhone && whatsappUrl ? (
+                <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="text-ballpoint underline underline-offset-4 hover:text-stamp transition-colors text-sm">
+                  {contactPhone}
                 </a>
               ) : (
-                <p className="text-ink/35 text-sm">Not set up yet</p>
+                <p className="text-ink/35 text-sm">
+                  {contactPhone
+                    ? 'Use an international phone number with country code'
+                    : featureFlags.contact_whatsapp ? 'Not set up yet' : 'WhatsApp contact is currently unavailable'}
+                </p>
               )}
             </Card>
 
@@ -80,11 +96,26 @@ async function ContactPageContent() {
               </div>
               <h3 className="text-lg text-ink mb-1">Our Location</h3>
               <p className="text-ink/55 text-sm mb-3">Based in Uganda</p>
-              <p className="text-ink/70 text-sm">{siteSettings?.address || 'Kampala, Uganda'}</p>
+              <p className="text-ink/70 text-sm">{siteSettings?.address || ''}</p>
             </Card>
           </div>
         </div>
       </section>
+
+      {featureFlags.band_booking && (
+        <section className="pb-16 ruled-page">
+          <div className="container mx-auto px-4 hole-margin">
+            <div className="mx-auto max-w-3xl border-y-2 border-ink/20 py-8">
+              <p className="hand text-ballpoint text-xl mb-1">live music for your occasion</p>
+              <h2 className="text-3xl md:text-4xl text-ink">Book The Area Boys</h2>
+              <p className="mt-3 max-w-2xl text-ink/60">
+                Planning an event and want the band to perform? Send us the details and we&apos;ll follow up about availability.
+              </p>
+              <PerformanceBookingForm />
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Guestbook Section */}
       {featureFlags.guestbook && <Guestbook

@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { z } from 'zod';
 import { AlertCircle, ArrowLeft, Search, Trash2 } from 'lucide-react';
 import { Badge, Button, Card, Input, LoadingScreen, Select, SelectItem } from '@/components/ui';
+import { DEFAULT_FEATURE_TOGGLES } from '@/lib/constants';
 
 const featureSchema = z.object({
   id: z.string(),
@@ -246,6 +247,7 @@ export default function AdminFeatureTogglesPage() {
                   <FeatureCard
                     key={feature.id}
                     feature={feature}
+                    isBuiltIn={DEFAULT_FEATURE_TOGGLES.some((defaultFeature) => defaultFeature.featureName === feature.featureName)}
                     isUpdating={updatingFeature === feature.featureName}
                     onStatusChange={(newStatus) => handleStatusChange(feature.featureName, newStatus)}
                     onDelete={() => handleDeleteFeature(feature.featureName)}
@@ -270,11 +272,13 @@ export default function AdminFeatureTogglesPage() {
 
 function FeatureCard({
   feature,
+  isBuiltIn,
   isUpdating,
   onStatusChange,
   onDelete,
 }: {
   feature: Feature;
+  isBuiltIn: boolean;
   isUpdating: boolean;
   onStatusChange: (status: FeatureStatus) => Promise<void>;
   onDelete: () => Promise<void>;
@@ -316,10 +320,12 @@ function FeatureCard({
             {isUpdating ? 'Saving status...' : statusDescription(feature.status)}
           </p>
         </div>
-        <Button type="button" variant="glass" size="sm" onClick={() => void onDelete()} aria-label={`Delete ${feature.displayName}`}>
-          <Trash2 className="mr-2 h-4 w-4" />
-          Delete
-        </Button>
+        {!isBuiltIn && (
+          <Button type="button" variant="glass" size="sm" onClick={() => void onDelete()} aria-label={`Delete ${feature.displayName}`}>
+            <Trash2 className="mr-2 h-4 w-4" />
+            Delete
+          </Button>
+        )}
       </div>
     </Card>
   );

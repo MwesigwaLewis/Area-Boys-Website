@@ -32,6 +32,18 @@ const UpdateSiteSettingsSchema = z.object({
   googleVerification: z.string().optional().or(z.literal('')),
 });
 
+function filterPublicContactSettings<T extends { contactEmail?: string | null; contactPhone?: string | null; address?: string | null }>(
+  settings: T,
+  featureFlags: Record<string, boolean>
+) {
+  return {
+    ...settings,
+    contactEmail: featureFlags.contact && featureFlags.contact_email ? settings.contactEmail : undefined,
+    contactPhone: featureFlags.contact && featureFlags.contact_whatsapp ? settings.contactPhone : undefined,
+    address: featureFlags.contact ? settings.address : undefined,
+  };
+}
+
 // GET /api/settings/site - Get site settings
 export async function GET() {
   try {
@@ -46,7 +58,7 @@ export async function GET() {
         id: 'default',
         siteName: 'The Area Boys',
         siteTagline: 'Different schools. Same sound.',
-        siteDescription: 'A group of friends who made music together during school, went separate ways after S4, and continue to stay connected through music.',
+        siteDescription: 'A group of friends brought together by music, united by friendship, and driven by a shared passion for making music and seeing just how far it can take them.',
         logoUrl: null,
         faviconUrl: null,
         primaryColor: '#1a1a1a',
@@ -64,17 +76,13 @@ export async function GET() {
       // Return default settings if none exist
       return NextResponse.json({
         success: true,
-        data: isAdminUser || featureFlags.contact
-          ? defaultSettings
-          : { ...defaultSettings, contactEmail: undefined, contactPhone: undefined, address: undefined },
+        data: isAdminUser ? defaultSettings : filterPublicContactSettings(defaultSettings, featureFlags),
       });
     }
     
     return NextResponse.json({
       success: true,
-      data: isAdminUser || featureFlags.contact
-        ? settings
-        : { ...settings, contactEmail: undefined, contactPhone: undefined, address: undefined },
+      data: isAdminUser ? settings : filterPublicContactSettings(settings, featureFlags),
     });
   } catch (error) {
     console.error('Error fetching site settings:', error);

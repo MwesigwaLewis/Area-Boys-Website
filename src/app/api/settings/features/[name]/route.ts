@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth, isAdmin } from '@/lib/auth';
-import { mediaStorage, storyStorage, memberStorage, userStorage, siteSettingsStorage, featureToggleStorage, eventStorage, songStorage, albumStorage, memoryStorage, updateStorage, updateCategoryStorage, guestbookStorage, timelineStorage } from '@/lib/storage';
+import { auth } from '@/lib/auth';
 import { UpdateFeatureToggleSchema } from '@/lib/route-schemas';
-import { ERROR_MESSAGES, SUCCESS_MESSAGES } from '@/lib/constants';
+import { DEFAULT_FEATURE_TOGGLES, ERROR_MESSAGES, SUCCESS_MESSAGES } from '@/lib/constants';
 import { z } from 'zod';
 import storage from '@/lib/db-helpers';
 
@@ -109,6 +108,13 @@ export async function DELETE(
       return NextResponse.json(
         { success: false, error: ERROR_MESSAGES.AUTH.UNAUTHORIZED },
         { status: 403 }
+      );
+    }
+
+    if (DEFAULT_FEATURE_TOGGLES.some((feature) => feature.featureName === name)) {
+      return NextResponse.json(
+        { success: false, error: 'Built-in feature toggles cannot be deleted. Disable them instead.' },
+        { status: 400 }
       );
     }
     

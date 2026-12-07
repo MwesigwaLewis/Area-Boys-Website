@@ -132,6 +132,7 @@ async function EventPageContent({ slug }: { slug: string }) {
                   <span className="stamp text-stamp text-xs">Featured Event</span>
                 </div>
               )}
+
             </div>
           </div>
         </div>

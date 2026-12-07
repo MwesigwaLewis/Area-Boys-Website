@@ -60,6 +60,25 @@ export interface Song { id: string; title: string; slug: string; description?: s
 export interface Album { id: string; title: string; slug: string; description?: string; releaseDate?: string; isPublic: boolean; orderIndex: number; artworkId?: string; createdAt: string; updatedAt: string; }
 export interface Memory { id: string; title: string; slug: string; caption?: string; description?: string; date?: string; location?: string; isFeatured: boolean; isPublic: boolean; orderIndex: number; mainImageId?: string; imagePositionX?: number; imagePositionY?: number; publishedByUserId?: string; publishedByName?: string; publishedByUsername?: string; createdAt: string; updatedAt: string; }
 export interface Event { id: string; title: string; slug: string; description?: string; startDate: string; endDate?: string; startTime?: string; endTime?: string; location?: string; venue?: string; address?: string; status: EventStatus; isFeatured: boolean; isPublic: boolean; orderIndex: number; mainImageId?: string; createdAt: string; updatedAt: string; }
+export interface PerformanceBooking {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  location: string;
+  note?: string;
+  notificationStatus: 'PENDING' | 'SENT' | 'FAILED';
+  notificationRecipientCount: number;
+  notificationError?: string;
+  notificationSentAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface PerformanceBookingSettings {
+  excludedMemberIds: string[];
+  additionalRecipients: string[];
+  updatedAt?: string;
+}
 export interface Performance { id: string; title: string; description?: string | null; date?: string | null; location?: string | null; videoId?: string | null; youtubeUrl?: string | null; eventId?: string | null; isPublic: boolean; orderIndex: number; createdAt: string; updatedAt: string; }
 export interface EventMember { id: string; eventId: string; memberId: string; role?: string; orderIndex: number; createdAt: string; }
 export interface Update { id: string; title: string; slug: string; content: string; excerpt?: string; authorId?: string; publishDate?: string; isFeatured: boolean; isPublic: boolean; orderIndex: number; mainImageId?: string; createdAt: string; updatedAt: string; }
@@ -223,7 +242,7 @@ export const memberStorage = {
 
 export const siteSettingsStorage = {
   async get(): Promise<SiteSettings | null> { return (await redis.get<SiteSettings>(KEYS.siteSettings())) || null; },
-  async upsert(data: Partial<SiteSettings>): Promise<SiteSettings> { const existing = await this.get(); const settings: SiteSettings = { id: 'default', siteName: 'The Area Boys', siteTagline: 'Different schools. Same sound.', siteDescription: 'A group of friends who made music together during school, went separate ways after S4, and continue to stay connected through music.', primaryColor: '#1a1a1a', secondaryColor: '#f5f5f0', accentColor: '#8b5cf6', createdAt: existing?.createdAt || now(), updatedAt: now(), ...data }; await redis.set(KEYS.siteSettings(), settings); return settings; },
+  async upsert(data: Partial<SiteSettings>): Promise<SiteSettings> { const existing = await this.get(); const settings: SiteSettings = { id: 'default', siteName: 'The Area Boys', siteTagline: 'Different schools. Same sound.', siteDescription: 'A group of friends brought together by music, united by friendship, and driven by a shared passion for making music and seeing just how far it can take them.', primaryColor: '#1a1a1a', secondaryColor: '#f5f5f0', accentColor: '#8b5cf6', createdAt: existing?.createdAt || now(), updatedAt: now(), ...data }; await redis.set(KEYS.siteSettings(), settings); return settings; },
 };
 
 export const heroStorage = {
@@ -253,7 +272,14 @@ export const heroStorage = {
 export const featureToggleStorage = {
   async create(data: Omit<FeatureToggle, 'id' | 'createdAt' | 'updatedAt'>): Promise<FeatureToggle> { const id = generateId(); const feature: FeatureToggle = { ...data, id, createdAt: now(), updatedAt: now() }; await redis.set(KEYS.featureToggle(id), feature); await redis.set(KEYS.featureToggleByName(data.featureName), id); await redis.sadd(KEYS.featureToggles(), id); await redis.sadd(KEYS.featureTogglesByCategory(data.category), id); return feature; },
   async findById(id: string): Promise<FeatureToggle | null> { return (await redis.get<FeatureToggle>(KEYS.featureToggle(id))) || null; },
-  async findByName(name: string): Promise<FeatureToggle | null> { const id = await redis.get<string>(KEYS.featureToggleByName(name)); if (!id) return null; return this.findById(id as string); },
+  async findByName(name: string): Promise<FeatureToggle | null> {
+    const id = await redis.get<string>(KEYS.featureToggleByName(name));
+    const indexedFeature = id ? await this.findById(id as string) : null;
+    if (indexedFeature) return indexedFeature;
+    const feature = (await this.list()).find((item) => item.featureName === name) || null;
+    if (feature) await redis.set(KEYS.featureToggleByName(name), feature.id);
+    return feature;
+  },
   async update(id: string, data: Partial<FeatureToggle>): Promise<FeatureToggle | null> {
     const existing = await this.findById(id); if (!existing) return null;
     const updated: FeatureToggle = { ...existing, ...data, updatedAt: now() };
@@ -262,7 +288,16 @@ export const featureToggleStorage = {
     if (data.category && data.category !== existing.category) { await redis.srem(KEYS.featureTogglesByCategory(existing.category), id); await redis.sadd(KEYS.featureTogglesByCategory(data.category), id); }
     return updated;
   },
-  async delete(id: string): Promise<void> { const feature = await this.findById(id); if (!feature) return; await redis.del(KEYS.featureToggle(id)); await redis.del(KEYS.featureToggleByName(feature.featureName)); await redis.srem(KEYS.featureToggles(), id); await redis.srem(KEYS.featureTogglesByCategory(feature.category), id); },
+  async delete(id: string): Promise<void> {
+    const feature = await this.findById(id); if (!feature) return;
+    await redis.del(KEYS.featureToggle(id));
+    await redis.srem(KEYS.featureToggles(), id);
+    await redis.srem(KEYS.featureTogglesByCategory(feature.category), id);
+    const remaining = await getManyByIds<FeatureToggle>(await redis.smembers(KEYS.featureToggles()), KEYS.featureToggle);
+    const replacement = remaining.find((item) => item.featureName === feature.featureName);
+    if (replacement) await redis.set(KEYS.featureToggleByName(feature.featureName), replacement.id);
+    else await redis.del(KEYS.featureToggleByName(feature.featureName));
+  },
   async list(category?: string): Promise<FeatureToggle[]> { const key = category ? KEYS.featureTogglesByCategory(category) : KEYS.featureToggles(); const ids = await redis.smembers(key); return getManyByIds<FeatureToggle>(ids, KEYS.featureToggle); },
   async isEnabled(featureName: string): Promise<boolean> { const feature = await this.findByName(featureName); return feature?.status === 'ENABLED'; },
 };
@@ -428,6 +463,24 @@ export const songStorage = createGenericStorage<Song>('song', ['slug', 'albumId'
 export const albumStorage = createGenericStorage<Album>('album', ['slug']);
 export const memoryStorage = createGenericStorage<Memory>('memory', ['slug']);
 export const eventStorage = createGenericStorage<Event>('event', ['slug']);
+export const performanceBookingStorage = createGenericStorage<PerformanceBooking>('performanceBooking');
+export const performanceBookingSettingsStorage = {
+  async get(): Promise<PerformanceBookingSettings> {
+    const currentSettings = await redis.get<PerformanceBookingSettings>('performance-booking:settings');
+    if (currentSettings) return currentSettings;
+    const legacySettings = await redis.get<PerformanceBookingSettings>('event-booking:settings');
+    if (legacySettings) {
+      await redis.set('performance-booking:settings', legacySettings);
+      return legacySettings;
+    }
+    return { excludedMemberIds: [], additionalRecipients: [] };
+  },
+  async upsert(data: Omit<PerformanceBookingSettings, 'updatedAt'>): Promise<PerformanceBookingSettings> {
+    const settings: PerformanceBookingSettings = { ...data, updatedAt: now() };
+    await redis.set('performance-booking:settings', settings);
+    return settings;
+  },
+};
 export const performanceStorage = createGenericStorage<Performance>('performance');
 export const updateStorage = createGenericStorage<Update>('update', ['slug', 'authorId']);
 export const updateCategoryStorage = createGenericStorage<UpdateCategory>('updateCategory', ['slug']);
@@ -440,6 +493,6 @@ export async function clearAllData(): Promise<void> { const keys = await redis.k
 export function getRedisClient() { return redis; }
 export async function initializeDefaultData(): Promise<void> { const settings = await siteSettingsStorage.get(); if (!settings) await siteSettingsStorage.upsert({}); }
 
-const redisStorage = { redis, userStorage, sessionStorage, memberStorage, siteSettingsStorage, heroStorage, featureToggleStorage, mediaStorage, storyStorage, timelineStorage, songStorage, albumStorage, memoryStorage, eventStorage, performanceStorage, updateStorage, updateCategoryStorage, guestbookStorage, notificationStorage, activityLogStorage, seoMetadataStorage, createGenericStorage, clearAllData, getRedisClient, initializeDefaultData };
+const redisStorage = { redis, userStorage, sessionStorage, memberStorage, siteSettingsStorage, heroStorage, featureToggleStorage, mediaStorage, storyStorage, timelineStorage, songStorage, albumStorage, memoryStorage, eventStorage, performanceBookingStorage, performanceBookingSettingsStorage, performanceStorage, updateStorage, updateCategoryStorage, guestbookStorage, notificationStorage, activityLogStorage, seoMetadataStorage, createGenericStorage, clearAllData, getRedisClient, initializeDefaultData };
 
 export default redisStorage;

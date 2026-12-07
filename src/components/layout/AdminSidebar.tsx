@@ -39,6 +39,7 @@ const NAV_SECTIONS = [
       { href: '/admin/content/albums', label: 'Albums', icon: Disc3 },
       { href: '/admin/content/memories', label: 'Memories', icon: ImageIcon },
       { href: '/admin/content/events', label: 'Events', icon: Calendar },
+      { href: '/admin/bookings', label: 'Performance Requests', icon: Calendar },
       { href: '/admin/content/performances', label: 'Performances', icon: Video },
       { href: '/admin/content/updates', label: 'Updates', icon: FileText },
       { href: '/admin/content/story', label: 'Story', icon: BookOpen },

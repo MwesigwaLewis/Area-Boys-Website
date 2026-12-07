@@ -30,6 +30,8 @@ export type {
   Album,
   Memory,
   Event,
+  PerformanceBooking,
+  PerformanceBookingSettings,
   Performance,
   EventMember,
   Update,

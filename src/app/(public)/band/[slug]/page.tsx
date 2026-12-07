@@ -6,7 +6,8 @@ import Link from 'next/link';
 import { Button, Card, LoadingScreen } from '@/components/ui';
 import InstrumentIcon from '@/components/InstrumentIcon';
 import { cn, formatDate, getInitials } from '@/lib/utils';
-import { Music, School, Calendar, ArrowLeft, Users, MapPin } from 'lucide-react';
+import { Music, School, Calendar, ArrowLeft, Users, MapPin, Mail } from 'lucide-react';
+import SocialLinkIcon from '@/components/SocialLinkIcon';
 import { getPublicSiteConfig } from '@/lib/public-site-config';
 
 // Loading fallback
@@ -167,16 +168,18 @@ async function MemberProfilePageContent({ slug }: { slug: string }) {
                         href={social.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-sm text-ballpoint underline underline-offset-4 hover:text-stamp transition-colors"
+                        className="inline-flex items-center gap-2 text-sm text-ballpoint underline underline-offset-4 hover:text-stamp transition-colors"
                       >
+                        <SocialLinkIcon platform={social.platform} className="h-4 w-4" />
                         {social.platform}
                       </a>
                     ))}
                     {publicEmail && (
                       <a
                         href={`mailto:${publicEmail}`}
-                        className="text-sm text-ballpoint underline underline-offset-4 hover:text-stamp transition-colors"
+                        className="inline-flex items-center gap-2 text-sm text-ballpoint underline underline-offset-4 hover:text-stamp transition-colors"
                       >
+                        <Mail className="h-4 w-4" aria-hidden="true" />
                         {publicEmail}
                       </a>
                     )}

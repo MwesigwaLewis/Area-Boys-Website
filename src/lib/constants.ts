@@ -4,7 +4,7 @@ import type { UserRole, MemberStatus, MediaType, FeatureStatus, EventStatus } fr
 export const SITE_CONFIG = {
   name: 'The Area Boys',
   tagline: 'Different schools. Same sound.',
-  description: 'A group of friends who made music together during school, went separate ways after S4, and continue to stay connected through music.',
+  description: 'A group of friends brought together by music, united by friendship, and driven by a shared passion for making music and seeing just how far it can take them.',
   url: process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000',
   apiUrl: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000/api',
 };
@@ -112,10 +112,13 @@ export const DEFAULT_FEATURE_TOGGLES = [
   { featureName: 'contact', displayName: 'Contact/Community', category: FEATURE_CATEGORIES.SECTIONS, status: FEATURE_STATUS.ENABLED, orderIndex: 8 },
   
   // Features
-  { featureName: 'guestbook', displayName: 'Guestbook', category: FEATURE_CATEGORIES.FEATURES, status: FEATURE_STATUS.ENABLED, orderIndex: 1 },
+  { featureName: 'guestbook', displayName: 'Guestbook', description: 'Allow visitors to leave messages on the Contact page.', category: FEATURE_CATEGORIES.FEATURES, status: FEATURE_STATUS.ENABLED, orderIndex: 1 },
+  { featureName: 'contact_email', displayName: 'Contact Email', description: 'Show or hide the contact email address on the Contact page.', category: FEATURE_CATEGORIES.FEATURES, status: FEATURE_STATUS.ENABLED, orderIndex: 2 },
+  { featureName: 'contact_whatsapp', displayName: 'WhatsApp Contact', description: 'Show or hide the WhatsApp contact number on the Contact page.', category: FEATURE_CATEGORIES.FEATURES, status: FEATURE_STATUS.ENABLED, orderIndex: 3 },
+  { featureName: 'band_booking', displayName: 'Book the Band', description: 'Allow visitors to request a performance by The Area Boys.', category: FEATURE_CATEGORIES.FEATURES, status: FEATURE_STATUS.ENABLED, orderIndex: 4 },
   { featureName: 'member_profiles', displayName: 'Member Profiles', category: FEATURE_CATEGORIES.MEMBERS, status: FEATURE_STATUS.ENABLED, orderIndex: 1 },
   { featureName: 'member_photos', displayName: 'Member Photos', category: FEATURE_CATEGORIES.MEMBERS, status: FEATURE_STATUS.ENABLED, orderIndex: 2 },
-  { featureName: 'social_links', displayName: 'Social Links', category: FEATURE_CATEGORIES.FEATURES, status: FEATURE_STATUS.ENABLED, orderIndex: 2 },
+  { featureName: 'social_links', displayName: 'Social Links', category: FEATURE_CATEGORIES.FEATURES, status: FEATURE_STATUS.ENABLED, orderIndex: 5 },
 ];
 
 // Default Navigation Items

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { Card, Button, Input, Label, Textarea, Select, SelectItem, LoadingScreen } from '@/components/ui';
-import { ArrowLeft, Save, X, Settings as SettingsIcon, Image as ImageIcon, Palette, Globe, Code, AlertCircle, Link2, MessageSquareText } from 'lucide-react';
+import { ArrowLeft, Save, X, Settings as SettingsIcon, Image as ImageIcon, Palette, Globe, Code, AlertCircle, Link2, MessageSquareText, Calendar } from 'lucide-react';
 
 export default function AdminSettingsPage() {
   const { data: session, status } = useSession();
@@ -164,6 +164,13 @@ export default function AdminSettingsPage() {
                     >
                       <Link2 className="w-5 h-5" />
                       Navigation Editor
+                    </Link>
+                    <Link
+                      href="/admin/bookings"
+                      className="flex items-center gap-3 p-3 rounded-lg hover:bg-ink/5 transition-colors text-ink/70 hover:text-ink"
+                    >
+                      <Calendar className="w-5 h-5" />
+                      Performance Requests & Alerts
                     </Link>
                     <Link
                       href="/admin/guestbook"
@@ -383,6 +390,7 @@ export default function AdminSettingsPage() {
                           onChange={handleChange}
                           placeholder="+256 XXX XXX XXX"
                         />
+                        <p className="text-xs text-ink/50">Use the international format, including the country code, for the WhatsApp link.</p>
                       </div>
                     </div>
                     

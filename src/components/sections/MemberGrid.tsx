@@ -4,8 +4,9 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Card, Badge } from '@/components/ui';
 import InstrumentIcon from '@/components/InstrumentIcon';
+import SocialLinkIcon from '@/components/SocialLinkIcon';
 import { cn, getInitials, truncate } from '@/lib/utils';
-import { Mail, School, Globe } from 'lucide-react';
+import { Mail, School } from 'lucide-react';
 
 interface Member {
   id: string;
@@ -137,7 +138,7 @@ export default function MemberGrid({
                         title={social.platform}
                         className="inline-flex min-h-7 items-center gap-1.5 border border-ink/25 px-2 text-ink/65 transition-colors hover:border-stamp hover:text-stamp"
                       >
-                        <Globe className="h-3.5 w-3.5" />
+                        <SocialLinkIcon platform={social.platform} className="h-3.5 w-3.5" />
                         <span className="text-[11px]">{social.platform}</span>
                       </a>
                     ))}

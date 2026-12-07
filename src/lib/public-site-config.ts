@@ -18,9 +18,16 @@ const loadPublicSiteConfig = async () => {
   const seenToggles = new Set<string>();
 
   for (const toggle of storedToggles) {
-    if (Object.prototype.hasOwnProperty.call(featureFlags, toggle.featureName) && !seenToggles.has(toggle.featureName)) {
+    if (!seenToggles.has(toggle.featureName)) {
       featureFlags[toggle.featureName] = toggle.status === 'ENABLED';
       seenToggles.add(toggle.featureName);
+    }
+  }
+
+  if (!seenToggles.has('band_booking')) {
+    const legacyBookingToggle = storedToggles.find((toggle) => toggle.featureName === 'event_booking');
+    if (legacyBookingToggle) {
+      featureFlags.band_booking = legacyBookingToggle.status === 'ENABLED';
     }
   }
 

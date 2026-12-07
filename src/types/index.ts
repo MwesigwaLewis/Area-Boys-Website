@@ -156,6 +156,27 @@ export interface Event {
   mainImage?: MediaFile;
 }
 
+export interface PerformanceBooking {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  location: string;
+  note?: string;
+  notificationStatus: 'PENDING' | 'SENT' | 'FAILED';
+  notificationRecipientCount: number;
+  notificationError?: string;
+  notificationSentAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PerformanceBookingSettings {
+  excludedMemberIds: string[];
+  additionalRecipients: string[];
+  updatedAt?: string;
+}
+
 // ============================================
 // MUSIC TYPES
 // ============================================

@@ -1,0 +1,160 @@
+'use client';
+
+import { useState, type FormEvent } from 'react';
+import { Button, Card, Input, Label, Textarea } from '@/components/ui';
+
+interface ApiResponse {
+  success?: boolean;
+  saved?: boolean;
+  message?: string;
+  error?: string;
+}
+
+export function PerformanceBookingForm() {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formData, setFormData] = useState({
+    name: '',
+    email: '',
+    phone: '',
+    location: '',
+    note: '',
+    website: '',
+  });
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+
+  const updateField = (field: keyof typeof formData, value: string) => {
+    setFormData((current) => ({ ...current, [field]: value }));
+    setFeedback(null);
+  };
+
+  const submitBooking = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setIsSubmitting(true);
+    setFeedback(null);
+
+    try {
+      const response = await fetch('/api/performance-bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formData),
+      });
+      const result = await response.json() as ApiResponse;
+
+      if (!response.ok || result.success !== true) {
+        setFeedback({
+          type: 'error',
+          message: result.error || 'Unable to send your performance request.',
+        });
+        return;
+      }
+
+      setFormData({ name: '', email: '', phone: '', location: '', note: '', website: '' });
+      setFeedback({
+        type: 'success',
+        message: result.message || 'Your performance request was received. The band will follow up about availability.',
+      });
+    } catch {
+      setFeedback({ type: 'error', message: 'A network error prevented your request from being sent.' });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="mt-6">
+      <Button type="button" onClick={() => setIsOpen((open) => !open)}>
+        {isOpen ? 'Close Request Form' : 'Book the Band'}
+      </Button>
+
+      {isOpen && (
+        <Card variant="default" className="mt-4 p-5">
+          <h3 className="text-xl text-ink">Request a performance</h3>
+          <p className="mb-4 mt-1 text-sm text-ink/60">
+            Tell us about your event and where you would like The Area Boys to perform. 
+          </p>
+          <p >NB.</p>  
+          <p className="mb-4 mt-1 text-sm text-ink/60">   
+             This is an inquiry, not a confirmed booking.
+          </p>
+
+          <form onSubmit={submitBooking} className="space-y-4">
+            <div className="absolute -left-[10000px] top-auto h-px w-px overflow-hidden" aria-hidden="true">
+              <Label htmlFor="performance-booking-website">Website</Label>
+              <Input
+                id="performance-booking-website"
+                name="website"
+                tabIndex={-1}
+                autoComplete="off"
+                value={formData.website}
+                onChange={(event) => updateField('website', event.target.value)}
+              />
+            </div>
+
+            <div>
+              <Label htmlFor="performance-booking-name">Name</Label>
+              <Input
+                id="performance-booking-name"
+                required
+                maxLength={100}
+                value={formData.name}
+                onChange={(event) => updateField('name', event.target.value)}
+              />
+            </div>
+            <div>
+              <Label htmlFor="performance-booking-email">Email</Label>
+              <Input
+                id="performance-booking-email"
+                type="email"
+                required
+                maxLength={254}
+                value={formData.email}
+                onChange={(event) => updateField('email', event.target.value)}
+              />
+            </div>
+            <div>
+              <Label htmlFor="performance-booking-phone">Phone</Label>
+              <Input
+                id="performance-booking-phone"
+                type="tel"
+                maxLength={40}
+                value={formData.phone}
+                onChange={(event) => updateField('phone', event.target.value)}
+              />
+            </div>
+            <div>
+              <Label htmlFor="performance-booking-location">Performance location / Venue</Label>
+              <Input
+                id="performance-booking-location"
+                required
+                maxLength={120}
+                value={formData.location}
+                onChange={(event) => updateField('location', event.target.value)}
+              />
+            </div>
+            <div>
+              <Label htmlFor="performance-booking-note">Preferred date and performance details</Label>
+              <Textarea
+                id="performance-booking-note"
+                rows={4}
+                maxLength={2000}
+                value={formData.note}
+                onChange={(event) => updateField('note', event.target.value)}
+              />
+            </div>
+
+            {feedback && (
+              <p role={feedback.type === 'error' ? 'alert' : 'status'} className={`text-sm ${feedback.type === 'error' ? 'text-stamp' : 'text-uniform'}`}>
+                {feedback.message}
+              </p>
+            )}
+
+            <Button type="submit" disabled={isSubmitting}>
+              {isSubmitting ? 'Sending...' : 'Send Performance Request'}
+            </Button>
+          </form>
+        </Card>
+      )}
+    </div>
+  );
+}
