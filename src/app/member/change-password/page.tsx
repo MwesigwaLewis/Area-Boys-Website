@@ -56,7 +56,8 @@ export default function ChangePasswordPage() {
         throw new Error(result.error || 'Failed to update your password.');
       }
 
-      const updatedSession = await update();
+      // Passing data makes NextAuth POST the session update and refresh JWT claims.
+      const updatedSession = await update({});
       if (!updatedSession || updatedSession.user.mustChangePassword) {
         throw new Error('Password changed, but your session could not be refreshed. Please reload this page.');
       }
