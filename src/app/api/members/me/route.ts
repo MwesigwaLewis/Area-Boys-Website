@@ -78,6 +78,16 @@ export async function PUT(request: NextRequest) {
     
     const body = await request.json();
     const validatedData = UpdateMemberSchema.parse(body);
+
+    if (validatedData.showEmail === true) {
+      const user = await userStorage.findById(session.user.id);
+      if (!user?.email) {
+        return NextResponse.json(
+          { success: false, error: 'Add an email address to your account before showing it publicly.' },
+          { status: 400 }
+        );
+      }
+    }
     
     // Check if slug is being changed and if it's already taken
     if (validatedData.slug && validatedData.slug !== member.slug) {

@@ -68,6 +68,7 @@ export interface MemberProfilePublic {
   biography?: string;
   personalDesc?: string;
   profilePhoto?: MediaFile;
+  publicEmail?: string;
   socialLinks?: Array<{
     platform: string;
     url: string;

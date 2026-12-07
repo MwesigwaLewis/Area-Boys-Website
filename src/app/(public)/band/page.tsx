@@ -20,7 +20,9 @@ async function BandPageContent() {
     where: { isPublic: true, status: 'ACTIVE' },
     include: {
       profilePhoto: featureFlags.member_photos,
-      socialMedia: featureFlags.social_links,
+      ...(featureFlags.social_links
+        ? { socialMedia: true, user: { select: { email: true } } }
+        : {}),
     },
     orderBy: [{ featured: 'desc' }, { orderIndex: 'asc' }, { displayName: 'asc' }],
   });
@@ -37,6 +39,7 @@ async function BandPageContent() {
         biography: m.biography || undefined,
         profilePhoto: m.profilePhoto || undefined,
         socialMedia: m.socialMedia || undefined,
+        publicEmail: featureFlags.social_links && m.showEmail === true ? m.user?.email || undefined : undefined,
         isFeatured: m.featured,
       }))}
       title="The Band"

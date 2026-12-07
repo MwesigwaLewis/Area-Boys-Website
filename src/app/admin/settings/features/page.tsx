@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { z } from 'zod';
-import { AlertCircle, ArrowLeft, Grid3X3, List, Search, Trash2 } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Search, Trash2 } from 'lucide-react';
 import { Badge, Button, Card, Input, LoadingScreen, Select, SelectItem } from '@/components/ui';
 
 const featureSchema = z.object({
@@ -22,7 +22,6 @@ const featureListSchema = z.array(featureSchema);
 const featureStatusSchema = z.enum(['ENABLED', 'DISABLED', 'HIDDEN']);
 type Feature = z.infer<typeof featureSchema>;
 type FeatureStatus = Feature['status'];
-type ViewMode = 'grid' | 'list';
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -37,12 +36,18 @@ function getErrorMessage(error: unknown): string {
 function statusDescription(status: FeatureStatus): string {
   switch (status) {
     case 'ENABLED':
-      return 'Available on the public site.';
+      return 'Visitors can access this feature.';
     case 'DISABLED':
-      return 'Turned off for visitors.';
+      return 'Unavailable to visitors. Its content remains in admin.';
     case 'HIDDEN':
-      return 'Hidden from visitors. Like Disabled, this currently blocks public access.';
+      return 'Unavailable to visitors. This currently works the same as Disabled.';
   }
+}
+
+function formatCategory(category: string): string {
+  return category
+    .replace(/[_-]+/g, ' ')
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 export default function AdminFeatureTogglesPage() {
@@ -56,7 +61,6 @@ export default function AdminFeatureTogglesPage() {
   const [success, setSuccess] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
-  const [viewMode, setViewMode] = useState<ViewMode>('list');
 
   const fetchFeatures = useCallback(async () => {
     setIsLoading(true);
@@ -72,7 +76,7 @@ export default function AdminFeatureTogglesPage() {
       const parsed = featureListSchema.safeParse(result.data);
       if (!parsed.success) throw new Error('Feature data returned by the server is invalid.');
       setFeatures(parsed.data);
-      setCategories(['all', ...new Set(parsed.data.map((feature) => feature.category))]);
+      setCategories(['all', ...new Set(parsed.data.map((feature) => feature.category).sort((a, b) => a.localeCompare(b)))]);
     } catch (loadError) {
       setError(getErrorMessage(loadError));
     } finally {
@@ -146,6 +150,13 @@ export default function AdminFeatureTogglesPage() {
       (feature.description || '').toLowerCase().includes(query);
     return matchesSearch && (categoryFilter === 'all' || feature.category === categoryFilter);
   });
+  const groupedFeatures = filteredFeatures.reduce<Record<string, Feature[]>>((groups, feature) => {
+    (groups[feature.category] ||= []).push(feature);
+    return groups;
+  }, {});
+  const enabledCount = features.filter((feature) => feature.status === 'ENABLED').length;
+  const disabledCount = features.filter((feature) => feature.status === 'DISABLED').length;
+  const hiddenCount = features.filter((feature) => feature.status === 'HIDDEN').length;
 
   if (status === 'loading' || isLoading) {
     return <LoadingScreen message="Loading Features..." />;
@@ -161,28 +172,39 @@ export default function AdminFeatureTogglesPage() {
           </Link>
         </Button>
 
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-8 gap-4">
+        <div className="mb-8">
           <div>
             <h1 className="text-3xl font-bold text-ink mb-2">Feature Toggles</h1>
-            <p className="text-ink/55">Choose whether each feature is enabled, hidden, or disabled for visitors.</p>
-          </div>
-          <div className="flex gap-2">
-            <Button variant={viewMode === 'list' ? 'default' : 'glass'} size="sm" onClick={() => setViewMode('list')}>
-              <List className="w-4 h-4 mr-2" /> List
-            </Button>
-            <Button variant={viewMode === 'grid' ? 'default' : 'glass'} size="sm" onClick={() => setViewMode('grid')}>
-              <Grid3X3 className="w-4 h-4 mr-2" /> Grid
-            </Button>
+            <p className="max-w-2xl text-ink/55">
+              Manage which parts of the site visitors can access. Changes save immediately.
+              Disabled and Hidden currently have the same effect: both block public access.
+            </p>
           </div>
         </div>
 
-        <Card variant="glass" className="p-6 mb-8">
+        <div className="mb-8 grid gap-3 sm:grid-cols-3">
+          <Card variant="glass" className="p-4">
+            <p className="text-xs uppercase tracking-wider text-ink/50">Enabled</p>
+            <p className="mt-1 text-2xl font-semibold text-uniform">{enabledCount}</p>
+          </Card>
+          <Card variant="glass" className="p-4">
+            <p className="text-xs uppercase tracking-wider text-ink/50">Disabled</p>
+            <p className="mt-1 text-2xl font-semibold text-stamp">{disabledCount}</p>
+          </Card>
+          <Card variant="glass" className="p-4">
+            <p className="text-xs uppercase tracking-wider text-ink/50">Hidden</p>
+            <p className="mt-1 text-2xl font-semibold text-ballpoint">{hiddenCount}</p>
+          </Card>
+        </div>
+
+        <Card variant="glass" className="mb-8 p-5">
           <div className="grid gap-4 md:grid-cols-2">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-ink/55" />
               <Input
                 type="text"
-                placeholder="Search features..."
+                placeholder="Search by name, key, or description..."
+                aria-label="Search features"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
                 className="pl-10"
@@ -206,24 +228,39 @@ export default function AdminFeatureTogglesPage() {
         )}
         {success && <p role="status" className="mb-6 text-uniform text-sm">{success}</p>}
 
-        <p className="text-ink/55 text-sm mb-6">{filteredFeatures.length} features found</p>
+        <p className="mb-4 text-sm text-ink/55">
+          Showing {filteredFeatures.length} of {features.length} features
+        </p>
 
-        <div className={viewMode === 'list' ? 'space-y-4' : 'grid gap-4 md:grid-cols-2 lg:grid-cols-3'}>
-          {filteredFeatures.map((feature) => (
-            <FeatureCard
-              key={feature.id}
-              feature={feature}
-              viewMode={viewMode}
-              isUpdating={updatingFeature === feature.featureName}
-              onStatusChange={(newStatus) => handleStatusChange(feature.featureName, newStatus)}
-              onDelete={() => handleDeleteFeature(feature.featureName)}
-            />
+        <div className="space-y-8">
+          {Object.entries(groupedFeatures).map(([category, categoryFeatures]) => (
+            <section key={category} aria-labelledby={`category-${category}`}>
+              <div className="mb-3 flex items-center justify-between border-b border-ink/15 pb-2">
+                <h2 id={`category-${category}`} className="font-display text-xl text-ink">
+                  {formatCategory(category)}
+                </h2>
+                <span className="text-xs text-ink/45">{categoryFeatures.length}</span>
+              </div>
+              <div className="space-y-3">
+                {categoryFeatures.map((feature) => (
+                  <FeatureCard
+                    key={feature.id}
+                    feature={feature}
+                    isUpdating={updatingFeature === feature.featureName}
+                    onStatusChange={(newStatus) => handleStatusChange(feature.featureName, newStatus)}
+                    onDelete={() => handleDeleteFeature(feature.featureName)}
+                  />
+                ))}
+              </div>
+            </section>
           ))}
         </div>
 
         {filteredFeatures.length === 0 && (
           <Card variant="glass" className="p-8 text-center mt-4">
-            <p className="text-ink/55">No features found matching your criteria.</p>
+            <p className="text-ink/55">
+              {features.length === 0 ? 'No feature toggles are configured.' : 'No features match your search or category filter.'}
+            </p>
           </Card>
         )}
       </div>
@@ -233,37 +270,34 @@ export default function AdminFeatureTogglesPage() {
 
 function FeatureCard({
   feature,
-  viewMode,
   isUpdating,
   onStatusChange,
   onDelete,
 }: {
   feature: Feature;
-  viewMode: ViewMode;
   isUpdating: boolean;
   onStatusChange: (status: FeatureStatus) => Promise<void>;
   onDelete: () => Promise<void>;
 }) {
-  const colorClass = feature.status === 'ENABLED'
-    ? 'text-uniform border-uniform/40'
-    : feature.status === 'HIDDEN'
-      ? 'text-ballpoint border-ballpoint/40'
-      : 'text-stamp border-stamp/40';
+  const statusLabel = feature.status === 'ENABLED' ? 'Available to visitors' : 'Unavailable to visitors';
+  const statusColor = feature.status === 'ENABLED' ? 'text-uniform' : 'text-stamp';
 
   return (
-    <Card variant="glass" className={`p-5 ${viewMode === 'list' ? 'flex flex-col md:flex-row md:items-center md:justify-between gap-5' : 'space-y-4'}`}>
+    <Card variant="glass" className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between">
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-3 mb-1">
-          <h2 className="text-ink font-semibold">{feature.displayName}</h2>
-          <Badge variant="glass"><span className="text-ink/80 text-xs">{feature.category}</span></Badge>
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="font-semibold text-ink">{feature.displayName}</h3>
+          <Badge variant="subtle" className={statusColor}>{statusLabel}</Badge>
         </div>
-        <p className="text-ink/55 text-sm">{feature.featureName}</p>
-        {feature.description && <p className="text-ink/45 text-sm mt-1">{feature.description}</p>}
+        {feature.description && <p className="mt-1 text-sm text-ink/55">{feature.description}</p>}
+        <p className="mt-1 font-mono text-xs text-ink/35">{feature.featureName}</p>
       </div>
 
-      <div className={`flex flex-wrap items-center gap-3 ${viewMode === 'grid' ? 'justify-between' : ''}`}>
-        <div className="min-w-44">
-          <label htmlFor={`feature-status-${feature.id}`} className="sr-only">Status for {feature.displayName}</label>
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="w-full sm:w-64">
+          <label htmlFor={`feature-status-${feature.id}`} className="mb-1 block text-xs font-medium text-ink/65">
+            Visitor access
+          </label>
           <Select
             id={`feature-status-${feature.id}`}
             value={feature.status}
@@ -274,17 +308,17 @@ function FeatureCard({
             }}
             aria-describedby={`feature-status-description-${feature.id}`}
           >
-            <SelectItem value="ENABLED">Enabled</SelectItem>
-            <SelectItem value="HIDDEN">Hidden</SelectItem>
-            <SelectItem value="DISABLED">Disabled</SelectItem>
+            <SelectItem value="ENABLED">Enabled — available</SelectItem>
+            <SelectItem value="DISABLED">Disabled — blocked</SelectItem>
+            <SelectItem value="HIDDEN">Hidden — blocked</SelectItem>
           </Select>
-          <p id={`feature-status-description-${feature.id}`} className="text-[11px] text-ink/45 mt-1">
+          <p id={`feature-status-description-${feature.id}`} className="mt-1 text-[11px] text-ink/45">
             {isUpdating ? 'Saving status...' : statusDescription(feature.status)}
           </p>
         </div>
-        <Badge variant="subtle" className={colorClass}>{feature.status}</Badge>
         <Button type="button" variant="glass" size="sm" onClick={() => void onDelete()} aria-label={`Delete ${feature.displayName}`}>
-          <Trash2 className="w-4 h-4" />
+          <Trash2 className="mr-2 h-4 w-4" />
+          Delete
         </Button>
       </div>
     </Card>

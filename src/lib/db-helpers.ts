@@ -625,8 +625,72 @@ async function mediaView(id?: string | null): Promise<any> {
   return id ? viewRecord(await mediaStorage.findById(id)) : null;
 }
 
+function getMemberSocialMedia(member: AnyRecord): Array<{ platform: string; url: string }> {
+  const links: Array<{ platform: string; url: string }> = [];
+  const addedPlatforms = new Set<string>();
+  const addLink = (platform: string, label: string, url: string) => {
+    if (addedPlatforms.has(platform)) return;
+    links.push({ platform: label, url });
+    addedPlatforms.add(platform);
+  };
+  const instagramUsername = String(member.instagramUsername || '').trim().replace(/^@/, '');
+  if (/^[a-zA-Z0-9._]{1,30}$/.test(instagramUsername)) {
+    addLink('instagram', 'Instagram', `https://www.instagram.com/${encodeURIComponent(instagramUsername)}`);
+  }
+  const xUsername = String(member.xUsername || '').trim().replace(/^@/, '');
+  if (/^[a-zA-Z0-9_]{1,15}$/.test(xUsername)) {
+    addLink('x', 'X', `https://x.com/${encodeURIComponent(xUsername)}`);
+  }
+  const whatsappPhone = String(member.whatsappPhone || '').replace(/\D/g, '');
+  if (/^[1-9]\d{6,14}$/.test(whatsappPhone)) {
+    addLink('whatsapp', 'WhatsApp', `https://wa.me/${whatsappPhone}`);
+  }
+
+  const legacySocialLinks = member.socialLinks;
+  if (legacySocialLinks && typeof legacySocialLinks === 'object' && !Array.isArray(legacySocialLinks)) {
+    for (const [platform, value] of Object.entries(legacySocialLinks)) {
+      if (typeof value !== 'string') continue;
+      const normalizedPlatform = platform.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const canonicalPlatform = ['twitter', 'twitterx', 'xusername', 'twitterusername'].includes(normalizedPlatform)
+        ? 'x'
+        : normalizedPlatform === 'instagramusername'
+          ? 'instagram'
+          : ['whatsappusername', 'whatsappnumber'].includes(normalizedPlatform)
+            ? 'whatsapp'
+            : normalizedPlatform;
+      if (addedPlatforms.has(canonicalPlatform)) continue;
+
+      let url: URL;
+      try {
+        url = new URL(value);
+      } catch {
+        continue;
+      }
+      if (url.protocol !== 'https:') continue;
+
+      const label = canonicalPlatform === 'instagram'
+        ? 'Instagram'
+        : canonicalPlatform === 'x'
+          ? 'X'
+          : canonicalPlatform === 'whatsapp'
+            ? 'WhatsApp'
+            : platform;
+      addLink(canonicalPlatform, label, url.toString());
+    }
+  }
+
+  return links;
+}
+
 async function enrichMember(member: AnyRecord, include: AnyRecord = {}): Promise<any> {
   const out = viewRecord(member);
+  if (!include.socialMedia) {
+    delete out.socialLinks;
+    delete out.instagramUsername;
+    delete out.xUsername;
+    delete out.whatsappPhone;
+    delete out.showEmail;
+  }
   if (include.profilePhoto) out.profilePhoto = await mediaView(member.profilePhotoId);
   if (include.user) {
     const user = member.userId ? await userStorage.findById(member.userId) : null;
@@ -655,8 +719,7 @@ async function enrichMember(member: AnyRecord, include: AnyRecord = {}): Promise
       : null;
   }
   if (include.socialMedia) {
-    // MemberProfile stores social links as a simple { platform: url } map.
-    out.socialMedia = Object.entries(member.socialLinks || {}).map(([platform, url]) => ({ platform, url }));
+    out.socialMedia = getMemberSocialMedia(member);
   }
   if (include.additionalPhotos) {
     // Media items tagged to this member via relatedTo/relatedId (set by the admin media picker).

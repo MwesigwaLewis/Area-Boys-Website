@@ -5,9 +5,59 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
-import { Card, Button, Input, Label, Textarea, Select, SelectItem, LoadingScreen } from '@/components/ui';
+import { Card, Button, Input, Label, Textarea, Select, SelectItem, LoadingScreen, Switch } from '@/components/ui';
 import { getInitials } from '@/lib/utils';
 import { User, Save, X } from 'lucide-react';
+
+function getSocialValue(profile: Record<string, any>, platform: 'instagram' | 'x' | 'whatsapp'): string {
+  const fieldName = platform === 'instagram'
+    ? 'instagramUsername'
+    : platform === 'x'
+      ? 'xUsername'
+      : 'whatsappPhone';
+  const directValue = profile[fieldName];
+  if (typeof directValue === 'string' && directValue) {
+    return platform === 'whatsapp' && !directValue.startsWith('+') ? `+${directValue}` : directValue;
+  }
+
+  const aliases = platform === 'instagram'
+    ? ['instagram']
+    : platform === 'x'
+      ? ['x', 'twitter', 'twitterx']
+      : ['whatsapp'];
+  const legacyLinks = profile.socialLinks;
+  if (!legacyLinks || typeof legacyLinks !== 'object' || Array.isArray(legacyLinks)) return '';
+  const legacyValue = Object.entries(legacyLinks).find(([name]) =>
+    aliases.includes(name.toLowerCase().replace(/[^a-z0-9]/g, ''))
+  )?.[1];
+  if (typeof legacyValue !== 'string') return '';
+
+  try {
+    const url = new URL(legacyValue);
+    if (platform === 'whatsapp') {
+      const phone = url.hostname.toLowerCase() === 'wa.me'
+        ? url.pathname.split('/').filter(Boolean)[0]
+        : url.searchParams.get('phone');
+      return phone ? `+${phone.replace(/\D/g, '')}` : '';
+    }
+    const pathSegments = url.pathname.split('/').filter(Boolean);
+    return decodeURIComponent(pathSegments[pathSegments.length - 1] || '').replace(/^@/, '');
+  } catch {
+    return platform === 'whatsapp' ? `+${legacyValue.replace(/\D/g, '')}` : legacyValue.replace(/^@/, '');
+  }
+}
+
+function getOtherSocialLinks(profile: Record<string, any>): Record<string, string> {
+  const legacyLinks = profile.socialLinks;
+  if (!legacyLinks || typeof legacyLinks !== 'object' || Array.isArray(legacyLinks)) return {};
+  const managedPlatforms = new Set(['instagram', 'x', 'twitter', 'twitterx', 'whatsapp']);
+  return Object.fromEntries(
+    Object.entries(legacyLinks).filter(([platform, url]) =>
+      typeof url === 'string' &&
+      !managedPlatforms.has(platform.toLowerCase().replace(/[^a-z0-9]/g, ''))
+    )
+  ) as Record<string, string>;
+}
 
 export default function MemberProfilePage() {
   const { data: session, status } = useSession();
@@ -28,6 +78,10 @@ export default function MemberProfilePage() {
     biography: '',
     personalDesc: '',
     isPublic: true,
+    instagramUsername: '',
+    xUsername: '',
+    whatsappPhone: '',
+    showEmail: false,
   });
 
   useEffect(() => {
@@ -55,6 +109,10 @@ export default function MemberProfilePage() {
           biography: data.data.biography || '',
           personalDesc: data.data.personalDesc || '',
           isPublic: data.data.isPublic ?? true,
+          instagramUsername: getSocialValue(data.data, 'instagram'),
+          xUsername: getSocialValue(data.data, 'x'),
+          whatsappPhone: getSocialValue(data.data, 'whatsapp'),
+          showEmail: data.data.showEmail ?? false,
         });
       }
     } catch (error) {
@@ -77,13 +135,14 @@ export default function MemberProfilePage() {
     e.preventDefault();
     setError(null);
     setSuccess(null);
+
     setIsSaving(true);
 
     try {
       const response = await fetch('/api/members/me', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({ ...formData, socialLinks: getOtherSocialLinks(member) }),
       });
 
       if (!response.ok) {
@@ -93,7 +152,7 @@ export default function MemberProfilePage() {
 
       const data = await response.json();
       setMember(data.data);
-      setSuccess('Profile updated successfully!');
+      setSuccess('Profile and social settings updated successfully!');
       
       // Refresh session
       router.refresh();
@@ -270,6 +329,77 @@ export default function MemberProfilePage() {
                       <span className="shrink-0">{formData.personalDesc.length}/1000</span>
                     </p>
                   </div>
+                  <div className="space-y-4 md:col-span-2">
+                    <div className="border-t border-ink/15 pt-5">
+                      <h3 className="text-lg text-ink">Social links</h3>
+                      <p className="mt-1 text-sm text-ink/55">
+                        Enter usernames and a WhatsApp number. Your links appear on your public Band profile when your profile is public and the Social Links feature is enabled.
+                      </p>
+                    </div>
+
+                    <div className="grid gap-5 md:grid-cols-2">
+                      <div className="space-y-2">
+                        <Label htmlFor="instagramUsername">Instagram username</Label>
+                        <Input
+                          id="instagramUsername"
+                          name="instagramUsername"
+                          value={formData.instagramUsername}
+                          onChange={handleChange}
+                          placeholder="@yourusername"
+                          pattern="@?[A-Za-z0-9._]{0,30}"
+                          title="Enter your Instagram username, with or without @."
+                          maxLength={31}
+                        />
+                        <p className="text-xs text-ink/45">Visitors will be linked to instagram.com/yourusername.</p>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="xUsername">X username</Label>
+                        <Input
+                          id="xUsername"
+                          name="xUsername"
+                          value={formData.xUsername}
+                          onChange={handleChange}
+                          placeholder="@yourusername"
+                          pattern="@?[A-Za-z0-9_]{0,15}"
+                          title="Enter your X username, with or without @."
+                          maxLength={16}
+                        />
+                        <p className="text-xs text-ink/45">Visitors will be linked to x.com/yourusername.</p>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="whatsappPhone">WhatsApp number</Label>
+                        <Input
+                          id="whatsappPhone"
+                          name="whatsappPhone"
+                          type="tel"
+                          value={formData.whatsappPhone}
+                          onChange={handleChange}
+                          placeholder="+256 7XX XXX XXX"
+                          maxLength={30}
+                        />
+                        <p className="text-xs text-ink/45">Include your country code; visitors can message you through WhatsApp.</p>
+                      </div>
+                      <div className="flex items-center justify-between gap-4 border border-ink/15 p-4">
+                        <div>
+                          <Label htmlFor="showEmail">Show my account email publicly</Label>
+                          <p className="mt-1 break-all text-xs text-ink/50">
+                            {member.user?.email
+                              ? formData.showEmail
+                                ? `${member.user.email} will appear on your public profile.`
+                                : 'Your email is currently private.'
+                              : 'There is no email address on your account.'}
+                          </p>
+                        </div>
+                        <Switch
+                          id="showEmail"
+                          checked={formData.showEmail}
+                          onCheckedChange={(showEmail) => setFormData((current) => ({ ...current, showEmail }))}
+                          disabled={!member.user?.email || isSaving}
+                          aria-label="Show my account email publicly"
+                        />
+                      </div>
+                    </div>
+                  </div>
                   <div className="space-y-2 md:col-span-2">
                     <Label htmlFor="isPublic">Profile visibility</Label>
                     <Select
@@ -279,12 +409,12 @@ export default function MemberProfilePage() {
                       onChange={(e) => setFormData({ ...formData, isPublic: e.target.value === 'true' })}
                     >
                       <SelectItem value="true">Public - Visible to everyone</SelectItem>
-                      <SelectItem value="false">Private - Only visible to you and the site team</SelectItem>
+                      <SelectItem value="false">Private - Only visible to you and other Area Boys</SelectItem>
                     </Select>
                     <p className="text-sm text-ink/45">
                       {formData.isPublic
                         ? 'Your profile will be visible on the public website.'
-                        : 'Your profile will only be visible to you and the site team.'}
+                        : 'Your profile will only be visible to only you and other Area Boys.'}
                     </p>
                   </div>
                 </div>

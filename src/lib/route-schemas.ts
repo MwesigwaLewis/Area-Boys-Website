@@ -137,6 +137,43 @@ export const UpdateMemberSchema = z.object({
   currentSchool: z.string().optional(),
   biography: z.string().optional(),
   personalDesc: z.string().max(1000, 'Public note must be 1000 characters or fewer.').optional(),
+  instagramUsername: z.string()
+    .trim()
+    .transform((value) => value.replace(/^@/, ''))
+    .refine((value) => value === '' || /^[a-zA-Z0-9._]{1,30}$/.test(value), 'Enter a valid Instagram username.')
+    .optional(),
+  xUsername: z.string()
+    .trim()
+    .transform((value) => value.replace(/^@/, ''))
+    .refine((value) => value === '' || /^[a-zA-Z0-9_]{1,15}$/.test(value), 'Enter a valid X username.')
+    .optional(),
+  whatsappPhone: z.string()
+    .trim()
+    .max(30, 'WhatsApp numbers must be 30 characters or fewer.')
+    .transform((value) => value.replace(/[()\s.-]/g, '').replace(/^\+/, ''))
+    .refine((value) => value === '' || /^[1-9]\d{6,14}$/.test(value), 'Enter a WhatsApp number with its country code.')
+    .optional(),
+  showEmail: z.boolean().optional(),
+  socialLinks: z.record(
+    z.string().trim().min(1).max(40, 'Social platform names must be 40 characters or fewer.'),
+    z.string()
+      .trim()
+      .max(500, 'Social profile URLs must be 500 characters or fewer.')
+      .url('Enter a valid social profile URL.')
+      .refine((url) => {
+        try {
+          return new URL(url).protocol === 'https:';
+        } catch {
+          return false;
+        }
+      }, 'Social profile URLs must use HTTPS.')
+  )
+    .refine((links) => Object.keys(links).length <= 10, 'You can add up to 10 social links.')
+    .refine(
+      (links) => new Set(Object.keys(links).map((platform) => platform.toLowerCase())).size === Object.keys(links).length,
+      'Each social platform can only be added once.'
+    )
+    .optional(),
   isPublic: z.boolean().optional(),
   status: z.enum(['ACTIVE', 'INACTIVE', 'PENDING', 'SUSPENDED']).optional(),
   profilePhotoId: z.string().optional(),

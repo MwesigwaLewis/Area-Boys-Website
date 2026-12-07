@@ -25,7 +25,9 @@ async function MemberProfilePageContent({ slug }: { slug: string }) {
     include: {
       profilePhoto: featureFlags.member_photos,
       ...(featureFlags.member_photos ? { additionalPhotos: 'public' } : {}),
-      ...(featureFlags.social_links ? { socialMedia: true } : {}),
+      ...(featureFlags.social_links
+        ? { socialMedia: true, user: { select: { email: true } } }
+        : {}),
       ...(featureFlags.music ? {
         musicContributions: {
           include: { artwork: true, album: true },
@@ -51,6 +53,7 @@ async function MemberProfilePageContent({ slug }: { slug: string }) {
     return notFound();
   }
 
+  const publicEmail = featureFlags.social_links && member.showEmail ? member.user?.email : null;
   const memberEvents = member.events || [];
   const upcomingEvents = memberEvents
     .filter((e: any) => e.event.status === 'UPCOMING')
@@ -153,11 +156,12 @@ async function MemberProfilePageContent({ slug }: { slug: string }) {
                 </section>
               )}
 
-              {featureFlags.social_links && member.socialMedia && member.socialMedia.length > 0 && (
+              {featureFlags.social_links &&
+                ((member.socialMedia?.length || 0) > 0 || publicEmail) && (
                 <div className="mt-6 pt-5 border-t border-ink/20">
                   <h3 className="font-display uppercase text-xs tracking-widest text-ink/50 mb-3">Connect</h3>
                   <div className="flex flex-wrap gap-3">
-                    {member.socialMedia.map((social: any) => (
+                    {member.socialMedia?.map((social: any) => (
                       <a
                         key={social.platform}
                         href={social.url}
@@ -168,6 +172,14 @@ async function MemberProfilePageContent({ slug }: { slug: string }) {
                         {social.platform}
                       </a>
                     ))}
+                    {publicEmail && (
+                      <a
+                        href={`mailto:${publicEmail}`}
+                        className="text-sm text-ballpoint underline underline-offset-4 hover:text-stamp transition-colors"
+                      >
+                        {publicEmail}
+                      </a>
+                    )}
                   </div>
                 </div>
               )}

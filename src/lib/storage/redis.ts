@@ -40,6 +40,7 @@ export interface MemberProfile {
   id: string; userId: string; displayName: string; slug: string;
   instrument?: string; role?: string; currentSchool?: string;
   biography?: string; personalDesc?: string;
+  instagramUsername?: string; xUsername?: string; whatsappPhone?: string; showEmail?: boolean;
   isPublic: boolean; status: MemberStatus; featured: boolean; orderIndex: number;
   socialLinks?: Record<string, string>; profilePhotoId?: string;
   createdAt: string; updatedAt: string;
