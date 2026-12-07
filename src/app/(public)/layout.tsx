@@ -58,7 +58,7 @@ export async function generateMetadata(): Promise<Metadata> {
       siteName,
       title: shareTitle,
       description: shareDescription,
-      images: [{ url: shareImage, width: 1200, height: 630, alt: siteName }],
+      images: [{ url: shareImage, width: 1080, height: 720, alt: siteName }],
     },
     twitter: {
       card: seoSettings?.twitterCard === 'summary' ? 'summary' : 'summary_large_image',
