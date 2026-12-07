@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { Resend } from 'resend';
 import {
   performanceBookingSettingsStorage,
@@ -10,6 +12,7 @@ import { SITE_CONFIG } from '@/lib/constants';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_BCC_RECIPIENTS = 49;
+const LOGO_CONTENT_ID = 'area-boys-logo';
 const DEFAULT_BRAND_COLORS = {
   primary: '#2A2419',
   secondary: '#F3EAD1',
@@ -46,6 +49,15 @@ function getSiteAssetUrl(path: string): string {
   return new URL(path, baseUrl).toString();
 }
 
+async function getLogoAttachment() {
+  return {
+    filename: 'logo.png',
+    content: await readFile(join(process.cwd(), 'public', 'logo.png')),
+    contentType: 'image/png',
+    contentId: LOGO_CONTENT_ID,
+  };
+}
+
 async function getPerformanceBookingBrand(): Promise<PerformanceBookingBrand> {
   const siteSettings = await siteSettingsStorage.get();
   return {
@@ -63,7 +75,7 @@ function createBrandedEmailHtml(
   content: string
 ): string {
   const siteUrl = escapeHtml(getSiteAssetUrl('/'));
-  const logoUrl = escapeHtml(getSiteAssetUrl('/logo.png'));
+  const logoUrl = `cid:${LOGO_CONTENT_ID}`;
 
   return `<!doctype html>
 <html lang="en">
@@ -79,15 +91,15 @@ function createBrandedEmailHtml(
         <td align="center" style="padding:32px 14px;">
           <table role="presentation" width="620" cellpadding="0" cellspacing="0" style="width:100%;max-width:620px;border-collapse:separate;border-spacing:0;background-color:#fffdf8;border:1px solid rgba(32,36,42,0.12);">
             <tr>
-              <td align="center" style="padding:28px 24px 24px;background-color:${brand.primary};">
+              <td align="center" style="padding:22px 24px 16px;background-color:${brand.primary};">
                 <a href="${siteUrl}" style="display:inline-block;text-decoration:none;">
-                  <img src="${logoUrl}" width="230" alt="${escapeHtml(brand.name)}" style="display:block;width:230px;max-width:100%;height:auto;border:0;">
+                  <img src="${logoUrl}" width="200" alt="${escapeHtml(brand.name)}" style="display:block;width:200px;max-width:100%;height:auto;border:0;">
                 </a>
-                <p style="margin:12px 0 0;color:#d7e9f4;font-size:13px;letter-spacing:0.08em;">${escapeHtml(brand.tagline)}</p>
+                <p style="margin:8px 0 0;color:#d7e9f4;font-size:13px;letter-spacing:0.08em;">${escapeHtml(brand.tagline)}</p>
               </td>
             </tr>
             <tr>
-              <td style="padding:34px 36px 30px;">
+              <td style="padding:22px 30px 24px;">
                 ${content}
               </td>
             </tr>
@@ -124,8 +136,8 @@ function createPerformanceBookingHtml(
 ): string {
   const detailRow = (label: string, value: string) => `
     <tr>
-      <td style="padding:11px 14px 11px 0;color:#6b7280;font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;vertical-align:top;width:38%;">${label}</td>
-      <td style="padding:11px 0;color:#20242a;font-size:15px;line-height:1.55;word-break:break-word;">${value}</td>
+      <td style="padding:7px 14px 7px 0;color:#6b7280;font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;vertical-align:top;width:38%;">${label}</td>
+      <td style="padding:7px 0;color:#20242a;font-size:15px;line-height:1.45;word-break:break-word;">${value}</td>
     </tr>`;
   const escapedEmail = escapeHtml(booking.email);
   const details = [
@@ -139,12 +151,12 @@ function createPerformanceBookingHtml(
   const content = `
     <p style="margin:0 0 10px;color:${brand.accent};font-size:11px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;">New performance request</p>
     <h1 style="margin:0;color:${brand.primary};font-size:27px;line-height:1.25;">A new request has arrived</h1>
-    <p style="margin:14px 0 24px;color:#555b63;font-size:15px;line-height:1.65;">
+    <p style="margin:12px 0 16px;color:#555b63;font-size:15px;line-height:1.6;">
       Someone would like ${escapeHtml(brand.name)} to perform at their event. Here are the details:
     </p>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
       <tr>
-        <td style="padding:17px 18px 8px;background-color:${brand.secondary};border-top:3px solid ${brand.accent};">
+        <td style="padding:12px 18px 6px;background-color:${brand.secondary};border-top:3px solid ${brand.accent};">
           <p style="margin:0;color:${brand.primary};font-size:12px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;">Request details</p>
         </td>
       </tr>
@@ -228,6 +240,7 @@ export async function sendPerformanceBookingNotification(booking: PerformanceBoo
     `Website: ${SITE_CONFIG.url}`,
   ].join('\n');
   const html = createPerformanceBookingHtml(booking, brand);
+  const logoAttachment = await getLogoAttachment();
 
   for (const bcc of batches) {
     const { error } = await resend.emails.send({
@@ -237,6 +250,7 @@ export async function sendPerformanceBookingNotification(booking: PerformanceBoo
       subject: `Performance request from ${booking.name}`,
       text,
       html,
+      attachments: [logoAttachment],
     });
     if (error) throw new Error(error.message);
   }
@@ -320,6 +334,7 @@ export async function sendPerformanceBookingReply(
   ].join('\n');
 
   const resend = new Resend(apiKey);
+  const logoAttachment = await getLogoAttachment();
   const { error } = await resend.emails.send({
     from: `The Area Boys <${contactFromEmail}>`,
     to: booking.email,
@@ -330,6 +345,7 @@ export async function sendPerformanceBookingReply(
       `${brand.name} has responded to your performance request.`,
       content
     ),
+    attachments: [logoAttachment],
   });
   if (error) throw new Error(error.message);
 }
