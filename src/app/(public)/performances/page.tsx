@@ -1,7 +1,7 @@
 import { Calendar, ChevronLeft, ChevronRight, MapPin, Video } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Button, Card, MediaPreview, YouTubePlayer } from '@/components/ui';
+import { Button, Card, MediaEngagementBar, MediaPreview, YouTubePlayer } from '@/components/ui';
 import { PAGINATION_CONFIG } from '@/lib/constants';
 import db from '@/lib/db-helpers';
 import { formatDate } from '@/lib/utils';
@@ -13,7 +13,12 @@ type PerformancesPageProps = {
 };
 
 export default async function PerformancesPage({ searchParams }: PerformancesPageProps) {
-  if (!(await isPublicFeatureEnabled('events'))) notFound();
+  const [eventsEnabled, likesGloballyEnabled, downloadsGloballyEnabled] = await Promise.all([
+    isPublicFeatureEnabled('events'),
+    isPublicFeatureEnabled('media_likes'),
+    isPublicFeatureEnabled('media_download_counts'),
+  ]);
+  if (!eventsEnabled) notFound();
 
   const { page: rawPage } = await searchParams;
   const pageValue = Array.isArray(rawPage) ? rawPage[0] : rawPage;
@@ -98,6 +103,17 @@ export default async function PerformancesPage({ searchParams }: PerformancesPag
                         <Video className="h-4 w-4" />
                         Event details: {performance.event.title}
                       </Link>
+                    )}
+                    {(likesGloballyEnabled || downloadsGloballyEnabled) && (
+                      <MediaEngagementBar
+                        contentType="performance"
+                        contentId={performance.id}
+                        contentLabel="performance"
+                        likesEnabled={likesGloballyEnabled && performance.likesEnabled !== false}
+                        downloadsEnabled={downloadsGloballyEnabled && performance.downloadsEnabled !== false}
+                        downloadMediaId={performance.video?.id}
+                        className="mt-4 border-t border-ink/10 pt-3"
+                      />
                     )}
                   </div>
                 </Card>

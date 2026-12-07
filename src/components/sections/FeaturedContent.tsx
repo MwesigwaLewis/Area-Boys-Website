@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { Button, Card, Badge, MediaPreview } from '@/components/ui';
+import { Button, Card, Badge, MediaEngagementBar, MediaPreview } from '@/components/ui';
 import { formatDate, truncate } from '@/lib/utils';
 import { Music, Image as ImageIcon, Calendar, Users, MapPin, Play } from 'lucide-react';
 
@@ -21,9 +21,11 @@ interface FeaturedContentProps {
     title: string;
     slug: string;
     caption?: string | null;
+    likesEnabled?: boolean;
+    downloadsEnabled?: boolean;
     imagePositionX?: number;
     imagePositionY?: number;
-    mainImage?: { url?: string; altText?: string; mediaType?: string; mimeType?: string; thumbnailUrl?: string } | null;
+    mainImage?: { id?: string; url?: string; altText?: string; mediaType?: string; mimeType?: string; thumbnailUrl?: string } | null;
     date?: Date | null;
   }>;
   members?: Array<{
@@ -99,40 +101,51 @@ export default function FeaturedContent({ featureFlags, songs = [], memories = [
             <SectionBlock title="Featured Memories" note="moments we won't forget" href="/memories">
               <div className="grid gap-6 md:grid-cols-2 py-2">
                 {memories.slice(0, 2).map((memory) => (
-                  <Link
-                    key={memory.id}
-                    href={`/memories/${memory.slug}`}
-                    className="group relative overflow-hidden border-2 border-ink rotate-[-0.5deg] hover:rotate-0 transition-transform"
-                  >
-                    <div className="relative w-full h-64">
-                      {memory.mainImage?.url ? (
-                        <>
-                          <MediaPreview
-                            media={memory.mainImage as { url: string; mediaType?: string; mimeType?: string; thumbnailUrl?: string }}
-                            alt={memory.mainImage.altText || memory.title}
-                            muted
-                            objectPosition={`${memory.imagePositionX ?? 50}% ${memory.imagePositionY ?? 50}%`}
-                            className="grayscale-[20%] group-hover:grayscale-0 transition-all"
-                          />
-                          {(memory.mainImage.mediaType === 'VIDEO' || memory.mainImage.mimeType?.startsWith('video/')) && (
-                            <span className="absolute top-3 right-3 w-9 h-9 rounded-full bg-ink/75 text-paper-white flex items-center justify-center">
-                              <Play className="w-4 h-4 fill-current" />
-                            </span>
-                          )}
-                        </>
-                      ) : (
-                        <div className="w-full h-full bg-uniform-light flex items-center justify-center">
-                          <ImageIcon className="w-10 h-10 text-uniform" />
+                  <div key={memory.id} className="space-y-2">
+                    <Link
+                      href={`/memories/${memory.slug}`}
+                      className="group relative block overflow-hidden border-2 border-ink rotate-[-0.5deg] hover:rotate-0 transition-transform"
+                    >
+                      <div className="relative w-full h-64">
+                        {memory.mainImage?.url ? (
+                          <>
+                            <MediaPreview
+                              media={memory.mainImage as { url: string; mediaType?: string; mimeType?: string; thumbnailUrl?: string }}
+                              alt={memory.mainImage.altText || memory.title}
+                              muted
+                              objectPosition={`${memory.imagePositionX ?? 50}% ${memory.imagePositionY ?? 50}%`}
+                              className="grayscale-[20%] group-hover:grayscale-0 transition-all"
+                            />
+                            {(memory.mainImage.mediaType === 'VIDEO' || memory.mainImage.mimeType?.startsWith('video/')) && (
+                              <span className="absolute top-3 right-3 w-9 h-9 rounded-full bg-ink/75 text-paper-white flex items-center justify-center">
+                                <Play className="w-4 h-4 fill-current" />
+                              </span>
+                            )}
+                          </>
+                        ) : (
+                          <div className="w-full h-full bg-uniform-light flex items-center justify-center">
+                            <ImageIcon className="w-10 h-10 text-uniform" />
+                          </div>
+                        )}
+                        <div className="absolute inset-0 bg-gradient-to-t from-ink/80 via-transparent to-transparent" />
+                        <div className="absolute bottom-0 left-0 right-0 p-5">
+                          <p className="text-paper-white text-lg font-display uppercase">{memory.title}</p>
+                          {memory.caption && <p className="text-paper-white/75 text-sm line-clamp-2">{memory.caption}</p>}
+                          {memory.date && <p className="hand text-paper-light text-base mt-1">{formatDate(memory.date)}</p>}
                         </div>
-                      )}
-                      <div className="absolute inset-0 bg-gradient-to-t from-ink/80 via-transparent to-transparent" />
-                      <div className="absolute bottom-0 left-0 right-0 p-5">
-                        <p className="text-paper-white text-lg font-display uppercase">{memory.title}</p>
-                        {memory.caption && <p className="text-paper-white/75 text-sm line-clamp-2">{memory.caption}</p>}
-                        {memory.date && <p className="hand text-paper-light text-base mt-1">{formatDate(memory.date)}</p>}
                       </div>
-                    </div>
-                  </Link>
+                    </Link>
+                    {(featureFlags.media_likes || featureFlags.media_download_counts) && (
+                      <MediaEngagementBar
+                        contentType="memory"
+                        contentId={memory.id}
+                        contentLabel="memory"
+                        likesEnabled={featureFlags.media_likes && memory.likesEnabled !== false}
+                        downloadsEnabled={featureFlags.media_download_counts && memory.downloadsEnabled !== false}
+                        downloadMediaId={memory.mainImage?.id}
+                      />
+                    )}
+                  </div>
                 ))}
               </div>
             </SectionBlock>

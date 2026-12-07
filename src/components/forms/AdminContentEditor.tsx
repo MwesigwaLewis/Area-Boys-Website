@@ -17,6 +17,7 @@ interface EditorField {
   label: string;
   kind: FieldKind;
   required?: boolean;
+  defaultValue?: boolean;
   options?: { value: string; label: string }[];
   relation?: string;
   accept?: string;
@@ -55,6 +56,8 @@ const EDITOR_FIELDS: Record<ContentKind, EditorField[]> = {
     { name: 'mainImageId', label: 'Main photo or video', kind: 'media', relation: 'mainImage', accept: 'image/*,video/mp4,video/webm', mediaKind: 'media' },
     { name: 'memberIds', label: 'Member IDs (comma separated)', kind: 'ids', relation: 'members' },
     { name: 'songIds', label: 'Song IDs (comma separated)', kind: 'ids', relation: 'songs' },
+    { name: 'likesEnabled', label: 'Allow visitors to like this memory', kind: 'checkbox', defaultValue: true },
+    { name: 'downloadsEnabled', label: 'Allow downloads and show download count', kind: 'checkbox', defaultValue: true },
     { name: 'isFeatured', label: 'Featured', kind: 'checkbox' },
     { name: 'isPublic', label: 'Public', kind: 'checkbox' },
   ],
@@ -133,7 +136,7 @@ function initialValue(record: Record<string, unknown>, field: EditorField): Fiel
       value = value ?? getRelationId(relationValue);
     }
   }
-  if (field.kind === 'checkbox') return value === true;
+  if (field.kind === 'checkbox') return value === undefined ? field.defaultValue === true : value === true;
   if (value === null || value === undefined) return '';
   const stringValue = value instanceof Date ? value.toISOString() : String(value);
   return field.kind === 'date' ? stringValue.slice(0, 10) : stringValue;

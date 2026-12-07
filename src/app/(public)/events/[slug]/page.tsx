@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Button, Card, LoadingScreen, MediaPreview, YouTubePlayer } from '@/components/ui';
+import { Button, Card, LoadingScreen, MediaEngagementBar, MediaPreview, YouTubePlayer } from '@/components/ui';
 import { cn, formatDate } from '@/lib/utils';
 import { ArrowLeft, Calendar, Clock, MapPin, Music } from 'lucide-react';
 import { getPublicSiteConfig } from '@/lib/public-site-config';
@@ -166,6 +166,17 @@ async function EventPageContent({ slug }: { slug: string }) {
                       <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-ink/70">
                         {performance.description}
                       </p>
+                    )}
+                    {(featureFlags.media_likes || featureFlags.media_download_counts) && (
+                      <MediaEngagementBar
+                        contentType="performance"
+                        contentId={performance.id}
+                        contentLabel="performance"
+                        likesEnabled={featureFlags.media_likes && performance.likesEnabled !== false}
+                        downloadsEnabled={featureFlags.media_download_counts && performance.downloadsEnabled !== false}
+                        downloadMediaId={performance.video?.id}
+                        className="mt-4 border-t border-ink/10 pt-3"
+                      />
                     )}
                   </div>
                 </Card>

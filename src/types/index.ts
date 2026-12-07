@@ -220,6 +220,8 @@ export interface Memory {
   location?: string;
   imagePositionX?: number;
   imagePositionY?: number;
+  likesEnabled?: boolean;
+  downloadsEnabled?: boolean;
   isFeatured: boolean;
   mainImage?: MediaFile;
 }

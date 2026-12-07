@@ -1,8 +1,7 @@
 'use client';
 
-import Link from 'next/link';
-import { Card, Button, MediaPreview } from '@/components/ui';
-import { cn, formatDate, truncate } from '@/lib/utils';
+import { Button, MediaEngagementBar, MediaPreview } from '@/components/ui';
+import { cn, formatDate } from '@/lib/utils';
 import { Image as ImageIcon, Calendar, MapPin, Play, X } from 'lucide-react';
 import { useState } from 'react';
 
@@ -16,7 +15,10 @@ interface Memory {
   location?: string | null;
   imagePositionX?: number;
   imagePositionY?: number;
+  likesEnabled?: boolean;
+  downloadsEnabled?: boolean;
   mainImage?: {
+    id?: string;
     url?: string;
     altText?: string;
     mediaType?: string;
@@ -32,6 +34,8 @@ interface MemoryGalleryProps {
   title?: string;
   subtitle?: string;
   layout?: 'grid' | 'masonry';
+  likesGloballyEnabled?: boolean;
+  downloadsGloballyEnabled?: boolean;
 }
 
 const ROTATIONS = ['-rotate-2', 'rotate-1', '-rotate-1', 'rotate-2', 'rotate-0', '-rotate-1'];
@@ -42,6 +46,8 @@ export default function MemoryGallery({
   title = 'Memories',
   subtitle = "Moments to remember",
   layout = 'grid',
+  likesGloballyEnabled = true,
+  downloadsGloballyEnabled = true,
 }: MemoryGalleryProps) {
   const [selectedMemory, setSelectedMemory] = useState<Memory | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
@@ -81,55 +87,71 @@ export default function MemoryGallery({
         {/* Scrapbook grid */}
         <div className={cn('grid gap-x-6 gap-y-10', layout === 'masonry' ? 'grid-cols-2 md:grid-cols-3 lg:grid-cols-4' : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3')}>
           {paginatedMemories.map((memory, i) => (
-            <button
+            <div
               key={memory.id}
-              onClick={() => setSelectedMemory(memory)}
               className={cn('group text-left', ROTATIONS[i % ROTATIONS.length], 'hover:rotate-0 transition-transform')}
             >
-              <div className="bg-paper-white p-3 pb-10 border border-ink/15 shadow-[0_10px_24px_-14px_rgba(42,36,25,0.4)]">
-                <div className="relative w-full h-56 overflow-hidden bg-ballpoint-light">
-                  {memory.mainImage?.url ? (
-                    <MediaPreview
-                      media={memory.mainImage as { url: string; mediaType?: string; mimeType?: string; thumbnailUrl?: string }}
-                      alt={memory.mainImage.altText || memory.title}
-                      muted
-                      objectPosition={`${memory.imagePositionX ?? 50}% ${memory.imagePositionY ?? 50}%`}
-                      sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
-                      priority={i === firstImageIndex}
-                      className="grayscale-[10%] group-hover:grayscale-0 transition-all duration-300"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center">
-                      <ImageIcon className="w-10 h-10 text-ballpoint" />
-                    </div>
-                  )}
-                  {(memory.mainImage?.mediaType === 'VIDEO' || memory.mainImage?.mimeType?.startsWith('video/')) && (
-                    <span className="absolute bottom-3 right-3 w-9 h-9 rounded-full bg-ink/75 text-paper-white flex items-center justify-center">
-                      <Play className="w-4 h-4 fill-current" />
-                    </span>
-                  )}
-                  {memory.isFeatured && (
-                    <div className="absolute top-2 left-2 stamp text-stamp text-[0.6rem] bg-paper-white px-1.5 py-0.5">
-                      Featured
-                    </div>
-                  )}
-                </div>
-                {/* Caption written under the photo, like a real album */}
-                <p className="hand text-ink text-xl mt-3 leading-tight">{memory.title}</p>
-                <div className="flex gap-3 mt-1 text-ink/45 text-xs">
-                  {memory.date && (
-                    <span className="flex items-center gap-1">
-                      <Calendar className="w-3 h-3" /> {formatDate(memory.date)}
-                    </span>
-                  )}
-                  {memory.location && (
-                    <span className="flex items-center gap-1">
-                      <MapPin className="w-3 h-3" /> {memory.location}
-                    </span>
-                  )}
-                </div>
+              <div className="bg-paper-white border border-ink/15 p-3 pb-4 shadow-[0_10px_24px_-14px_rgba(42,36,25,0.4)]">
+                <button
+                  type="button"
+                  onClick={() => setSelectedMemory(memory)}
+                  className="block w-full text-left"
+                >
+                  <div className="relative w-full h-56 overflow-hidden bg-ballpoint-light">
+                    {memory.mainImage?.url ? (
+                      <MediaPreview
+                        media={memory.mainImage as { url: string; mediaType?: string; mimeType?: string; thumbnailUrl?: string }}
+                        alt={memory.mainImage.altText || memory.title}
+                        muted
+                        objectPosition={`${memory.imagePositionX ?? 50}% ${memory.imagePositionY ?? 50}%`}
+                        sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
+                        priority={i === firstImageIndex}
+                        className="grayscale-[10%] group-hover:grayscale-0 transition-all duration-300"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center">
+                        <ImageIcon className="w-10 h-10 text-ballpoint" />
+                      </div>
+                    )}
+                    {(memory.mainImage?.mediaType === 'VIDEO' || memory.mainImage?.mimeType?.startsWith('video/')) && (
+                      <span className="absolute bottom-3 right-3 w-9 h-9 rounded-full bg-ink/75 text-paper-white flex items-center justify-center">
+                        <Play className="w-4 h-4 fill-current" />
+                      </span>
+                    )}
+                    {memory.isFeatured && (
+                      <div className="absolute top-2 left-2 stamp text-stamp text-[0.6rem] bg-paper-white px-1.5 py-0.5">
+                        Featured
+                      </div>
+                    )}
+                  </div>
+                  {/* Caption written under the photo, like a real album */}
+                  <p className="hand text-ink text-xl mt-3 leading-tight">{memory.title}</p>
+                  <div className="flex gap-3 mt-1 text-ink/45 text-xs">
+                    {memory.date && (
+                      <span className="flex items-center gap-1">
+                        <Calendar className="w-3 h-3" /> {formatDate(memory.date)}
+                      </span>
+                    )}
+                    {memory.location && (
+                      <span className="flex items-center gap-1">
+                        <MapPin className="w-3 h-3" /> {memory.location}
+                      </span>
+                    )}
+                  </div>
+                </button>
+                {(likesGloballyEnabled || downloadsGloballyEnabled) && (
+                  <MediaEngagementBar
+                    contentType="memory"
+                    contentId={memory.id}
+                    contentLabel="memory"
+                    likesEnabled={likesGloballyEnabled && memory.likesEnabled !== false}
+                    downloadsEnabled={downloadsGloballyEnabled && memory.downloadsEnabled !== false}
+                    downloadMediaId={memory.mainImage?.id}
+                    className="mt-3 border-t border-ink/10 pt-2"
+                  />
+                )}
               </div>
-            </button>
+            </div>
           ))}
         </div>
 

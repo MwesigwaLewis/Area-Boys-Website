@@ -141,6 +141,8 @@ export async function POST(request: NextRequest) {
     const memory = await storage.memory.create({
       data: {
         ...validatedData,
+        likesEnabled: isAdminUser ? validatedData.likesEnabled : true,
+        downloadsEnabled: isAdminUser ? validatedData.downloadsEnabled : true,
         publishedByUserId: session.user.id,
         publishedByName: publisherMember?.displayName || session.user.username,
         publishedByUsername: session.user.username,

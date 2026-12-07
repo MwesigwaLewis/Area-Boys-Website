@@ -86,6 +86,8 @@ const PerformanceFieldsSchema = z.object({
     .refine((value) => !value || Boolean(getYouTubeVideoId(value)), 'Enter a valid YouTube video URL'),
   eventId: z.string().nullable().optional(),
   isPublic: z.boolean().default(true),
+  likesEnabled: z.boolean().default(true),
+  downloadsEnabled: z.boolean().default(true),
   orderIndex: z.number().int().default(0),
 });
 export const CreatePerformanceSchema = PerformanceFieldsSchema.refine(
@@ -117,6 +119,8 @@ export const CreateMemorySchema = z.object({
   location: z.string().max(200).optional(),
   isFeatured: z.boolean().default(false),
   isPublic: z.boolean().default(true),
+  likesEnabled: z.boolean().default(true),
+  downloadsEnabled: z.boolean().default(true),
   mainImageId: z.string().optional(),
   imagePositionX: z.number().int().min(0).max(100).default(50),
   imagePositionY: z.number().int().min(0).max(100).default(50),

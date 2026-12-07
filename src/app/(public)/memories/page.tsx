@@ -3,7 +3,7 @@ import db from '@/lib/db-helpers';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { MemoryGallery } from '@/components/sections';
-import { isPublicFeatureEnabled } from '@/lib/public-site-config';
+import { getPublicSiteConfig, isPublicFeatureEnabled } from '@/lib/public-site-config';
 
 // Loading fallback
 function Loading() {
@@ -13,6 +13,7 @@ function Loading() {
 // Async component
 async function MemoriesPageContent() {
   if (!(await isPublicFeatureEnabled('memories'))) notFound();
+  const { featureFlags } = await getPublicSiteConfig();
 
   const memories = await db.memory.findMany({
     publicCache: true,
@@ -34,12 +35,16 @@ async function MemoriesPageContent() {
         imagePositionX: m.imagePositionX ?? 50,
         imagePositionY: m.imagePositionY ?? 50,
         mainImage: m.mainImage || undefined,
+        likesEnabled: m.likesEnabled !== false,
+        downloadsEnabled: m.downloadsEnabled !== false,
         isFeatured: m.isFeatured,
         isPublic: m.isPublic,
       }))}
       title="Memories"
       subtitle="Moments to remember"
       layout="grid"
+      likesGloballyEnabled={featureFlags.media_likes}
+      downloadsGloballyEnabled={featureFlags.media_download_counts}
     />
   );
 }

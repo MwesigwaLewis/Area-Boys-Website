@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Button, Card, MediaPreview, LoadingScreen } from '@/components/ui';
+import { Button, Card, LoadingScreen, MediaEngagementBar, MediaPreview } from '@/components/ui';
 import { formatDate } from '@/lib/utils';
 import { ArrowLeft, Calendar, MapPin, Music, MapPin as PinIcon } from 'lucide-react';
 import { getPublicSiteConfig } from '@/lib/public-site-config';
@@ -107,6 +107,17 @@ async function MemoryPageContent({ slug }: { slug: string }) {
                 <p className="text-ink/70 whitespace-pre-wrap leading-relaxed mt-5 pt-5 border-t border-ink/20">
                   {memory.description}
                 </p>
+              )}
+              {(featureFlags.media_likes || featureFlags.media_download_counts) && (
+                <MediaEngagementBar
+                  contentType="memory"
+                  contentId={memory.id}
+                  contentLabel="memory"
+                  likesEnabled={featureFlags.media_likes && memory.likesEnabled !== false}
+                  downloadsEnabled={featureFlags.media_download_counts && memory.downloadsEnabled !== false}
+                  downloadMediaId={memory.mainImage?.id}
+                  className="mt-6 border-t border-ink/20 pt-4"
+                />
               )}
             </div>
           </div>

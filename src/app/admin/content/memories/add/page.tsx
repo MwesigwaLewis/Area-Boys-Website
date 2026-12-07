@@ -31,6 +31,8 @@ export default function AdminAddMemoryPage() {
     location: '',
     isFeatured: false,
     isPublic: true,
+    likesEnabled: true,
+    downloadsEnabled: true,
     mainImageId: '',
     imagePositionX: 50,
     imagePositionY: 50,
@@ -165,6 +167,8 @@ export default function AdminAddMemoryPage() {
         location: '',
         isFeatured: false,
         isPublic: true,
+        likesEnabled: true,
+        downloadsEnabled: true,
         mainImageId: '',
         imagePositionX: 50,
         imagePositionY: 50,
@@ -335,6 +339,30 @@ export default function AdminAddMemoryPage() {
                             placeholder="Where this memory took place"
                           />
                         </div>
+                      </div>
+
+                      <div className="mt-6 space-y-3 border-t border-ink/15 pt-5">
+                        <p className="text-sm font-medium text-ink">Public interactions</p>
+                        <label className="flex items-center gap-3 text-sm text-ink">
+                          <Checkbox
+                            checked={formData.likesEnabled}
+                            onChange={(event) => setFormData((previous) => ({
+                              ...previous,
+                              likesEnabled: event.target.checked,
+                            }))}
+                          />
+                          Allow visitors to like this memory
+                        </label>
+                        <label className="flex items-center gap-3 text-sm text-ink">
+                          <Checkbox
+                            checked={formData.downloadsEnabled}
+                            onChange={(event) => setFormData((previous) => ({
+                              ...previous,
+                              downloadsEnabled: event.target.checked,
+                            }))}
+                          />
+                          Allow downloads and show the download count
+                        </label>
                       </div>
                     </div>
                   </div>

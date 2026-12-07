@@ -36,6 +36,8 @@ interface PerformanceFormValues {
   youtubeUrl: string;
   eventId: string;
   isPublic: boolean;
+  likesEnabled: boolean;
+  downloadsEnabled: boolean;
   orderIndex: number;
 }
 
@@ -51,6 +53,8 @@ export function PerformanceForm({ performanceId }: PerformanceFormProps) {
     youtubeUrl: '',
     eventId: '',
     isPublic: true,
+    likesEnabled: true,
+    downloadsEnabled: true,
     orderIndex: 0,
   });
   const [selectedVideo, setSelectedVideo] = useState<SelectedVideo | null>(null);
@@ -100,6 +104,8 @@ export function PerformanceForm({ performanceId }: PerformanceFormProps) {
             youtubeUrl: performance.youtubeUrl || '',
             eventId: performance.eventId || '',
             isPublic: performance.isPublic,
+            likesEnabled: performance.likesEnabled !== false,
+            downloadsEnabled: performance.downloadsEnabled !== false,
             orderIndex: performance.orderIndex ?? 0,
           });
           setSelectedVideo(performance.video?.url ? {
@@ -314,6 +320,31 @@ export function PerformanceForm({ performanceId }: PerformanceFormProps) {
                 onChange={(event) => updateValue('isPublic', event.target.checked)}
               />
               <Label htmlFor="performance-public">Publish on the public Performances page</Label>
+            </div>
+
+            <div className="space-y-3 border-t border-ink/15 pt-5">
+              <p className="text-sm font-medium text-ink">Public interactions</p>
+              <label className="flex items-center gap-3 text-sm text-ink">
+                <Checkbox
+                  id="performance-likes-enabled"
+                  checked={values.likesEnabled}
+                  onChange={(event) => updateValue('likesEnabled', event.target.checked)}
+                />
+                Allow visitors to like this performance
+              </label>
+              <label className="flex items-center gap-3 text-sm text-ink">
+                <Checkbox
+                  id="performance-downloads-enabled"
+                  checked={values.downloadsEnabled}
+                  onChange={(event) => updateValue('downloadsEnabled', event.target.checked)}
+                />
+                Allow downloads and show the download count for uploaded video
+              </label>
+              {values.youtubeUrl.trim() && (
+                <p className="text-xs text-ink/45">
+                  YouTube videos can be liked, but cannot be downloaded from this site.
+                </p>
+              )}
             </div>
 
             <div className="flex flex-wrap gap-3 pt-2">

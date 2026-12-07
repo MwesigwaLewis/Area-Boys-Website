@@ -1,7 +1,7 @@
 'use client';
 
 import { Maximize, Minimize, Pause, Play, Volume2, VolumeX } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { cn } from '@/lib/utils';
 import { pauseOtherVideoPlayers } from './video-playback';
 
@@ -14,6 +14,8 @@ interface VideoPlayerProps {
   objectPosition?: string;
   videoClassName?: string;
 }
+
+type SeekSliderStyle = CSSProperties & { '--seek-progress': string };
 
 function formatTime(seconds: number) {
   if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
@@ -46,6 +48,10 @@ export function VideoPlayer({
   const [duration, setDuration] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [error, setError] = useState('');
+  const seekProgress = duration > 0
+    ? `${(Math.min(currentTime, duration) / duration) * 100}%`
+    : '0%';
+  const seekSliderStyle: SeekSliderStyle = { '--seek-progress': seekProgress };
 
   const updateCurrentTime = (video: HTMLVideoElement) => {
     if (Number.isFinite(video.currentTime)) setCurrentTime(video.currentTime);
@@ -190,68 +196,75 @@ export function VideoPlayer({
       )}
 
       <div
-        className="absolute inset-x-0 bottom-0 flex items-center gap-2 bg-gradient-to-t from-black/95 via-black/75 to-transparent px-3 pb-3 pt-8 sm:gap-3 sm:px-4"
+        className="absolute inset-x-0 bottom-0 flex flex-col gap-1 bg-gradient-to-t from-black/95 via-black/75 to-transparent pb-3 pt-8"
         onClick={(event) => event.stopPropagation()}
       >
-        <button
-          type="button"
-          onClick={() => void togglePlayback()}
-          aria-label={isPlaying ? 'Pause video' : 'Play video'}
-          className="shrink-0 rounded p-1.5 transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
-        >
-          {isPlaying ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5 fill-current" />}
-        </button>
+        <div className="video-seek-control" style={seekSliderStyle}>
+          <div className="video-seek-track" aria-hidden="true" />
+          <input
+            type="range"
+            min={0}
+            max={duration || 1}
+            step="any"
+            value={duration ? Math.min(currentTime, duration) : 0}
+            disabled={!duration}
+            onChange={(event) => {
+              const nextTime = Number(event.currentTarget.value);
+              if (videoRef.current) videoRef.current.currentTime = nextTime;
+              setCurrentTime(nextTime);
+            }}
+            aria-label="Seek video"
+            className="video-seek-slider block h-5 w-full min-w-0"
+          />
+        </div>
 
-        <input
-          type="range"
-          min={0}
-          max={duration || 1}
-          step={0.1}
-          value={duration ? Math.min(currentTime, duration) : 0}
-          disabled={!duration}
-          onChange={(event) => {
-            const nextTime = Number(event.currentTarget.value);
-            if (videoRef.current) videoRef.current.currentTime = nextTime;
-            setCurrentTime(nextTime);
-          }}
-          aria-label="Seek video"
-          className="min-w-0 flex-1 accent-white"
-        />
+        <div className="flex w-full items-center gap-2 px-3 sm:gap-3 sm:px-4">
+          <button
+            type="button"
+            onClick={() => void togglePlayback()}
+            aria-label={isPlaying ? 'Pause video' : 'Play video'}
+            className="shrink-0 rounded p-1.5 transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+          >
+            {isPlaying ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5 fill-current" />}
+          </button>
 
-        <span className="shrink-0 text-[11px] tabular-nums sm:text-xs">
-          {formatTime(currentTime)} / {duration ? formatTime(duration) : '--:--'}
-        </span>
+          <span className="shrink-0 text-[11px] tabular-nums sm:text-xs">
+            {formatTime(currentTime)} / {duration ? formatTime(duration) : '--:--'}
+          </span>
 
-        <button
-          type="button"
-          onClick={toggleMute}
-          aria-label={isMuted || volume === 0 ? 'Unmute video' : 'Mute video'}
-          className="shrink-0 rounded p-1.5 transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
-        >
-          {isMuted || volume === 0
-            ? <VolumeX className="h-5 w-5" />
-            : <Volume2 className="h-5 w-5" />}
-        </button>
+          <div className="flex-1" />
 
-        <input
-          type="range"
-          min={0}
-          max={1}
-          step={0.05}
-          value={isMuted ? 0 : volume}
-          onChange={(event) => handleVolumeChange(Number(event.currentTarget.value))}
-          aria-label="Video volume"
-          className="hidden w-16 accent-white sm:block"
-        />
+          <button
+            type="button"
+            onClick={toggleMute}
+            aria-label={isMuted || volume === 0 ? 'Unmute video' : 'Mute video'}
+            className="shrink-0 rounded p-1.5 transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+          >
+            {isMuted || volume === 0
+              ? <VolumeX className="h-5 w-5" />
+              : <Volume2 className="h-5 w-5" />}
+          </button>
 
-        <button
-          type="button"
-          onClick={() => void toggleFullscreen()}
-          aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-          className="shrink-0 rounded p-1.5 transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
-        >
-          {isFullscreen ? <Minimize className="h-5 w-5" /> : <Maximize className="h-5 w-5" />}
-        </button>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={isMuted ? 0 : volume}
+            onChange={(event) => handleVolumeChange(Number(event.currentTarget.value))}
+            aria-label="Video volume"
+            className="hidden w-16 accent-white sm:block"
+          />
+
+          <button
+            type="button"
+            onClick={() => void toggleFullscreen()}
+            aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+            className="shrink-0 rounded p-1.5 transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+          >
+            {isFullscreen ? <Minimize className="h-5 w-5" /> : <Maximize className="h-5 w-5" />}
+          </button>
+        </div>
       </div>
 
       {error && (

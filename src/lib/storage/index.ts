@@ -33,6 +33,7 @@ export type {
   PerformanceBooking,
   PerformanceBookingSettings,
   Performance,
+  MediaEngagementContentType,
   EventMember,
   Update,
   UpdateCategory,
