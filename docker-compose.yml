@@ -31,6 +31,10 @@ services:
       # Site Configuration
       - NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL}
       - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+      # Performance booking email
+      - RESEND_API_KEY=${RESEND_API_KEY}
+      - BOOKING_TO_EMAIL=${BOOKING_TO_EMAIL}
+      - BOOKING_FROM_EMAIL=${BOOKING_FROM_EMAIL}
       # Disable telemetry
       - NEXT_TELEMETRY_DISABLED=1
     volumes:

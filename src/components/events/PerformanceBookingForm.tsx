@@ -17,6 +17,7 @@ export function PerformanceBookingForm() {
     name: '',
     email: '',
     phone: '',
+    performanceDate: '',
     location: '',
     note: '',
     website: '',
@@ -49,7 +50,7 @@ export function PerformanceBookingForm() {
         return;
       }
 
-      setFormData({ name: '', email: '', phone: '', location: '', note: '', website: '' });
+      setFormData({ name: '', email: '', phone: '', performanceDate: '', location: '', note: '', website: '' });
       setFeedback({
         type: 'success',
         message: result.message || 'Your performance request was received. The band will follow up about availability.',
@@ -133,11 +134,22 @@ export function PerformanceBookingForm() {
               />
             </div>
             <div>
-              <Label htmlFor="performance-booking-note">Preferred date and performance details</Label>
+              <Label htmlFor="performance-booking-date">Preferred performance date *</Label>
+              <Input
+                id="performance-booking-date"
+                type="date"
+                required
+                value={formData.performanceDate}
+                onChange={(event) => updateField('performanceDate', event.target.value)}
+              />
+            </div>
+            <div>
+              <Label htmlFor="performance-booking-note">Additional performance details</Label>
               <Textarea
                 id="performance-booking-note"
                 rows={4}
                 maxLength={2000}
+                placeholder="Tell us what kind of event it is and any other details we should know."
                 value={formData.note}
                 onChange={(event) => updateField('note', event.target.value)}
               />

@@ -4,8 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { z } from 'zod';
-import { AlertCircle, RefreshCw, Trash2 } from 'lucide-react';
-import { Badge, Button, Card, Checkbox, Label, LoadingScreen, Textarea } from '@/components/ui';
+import { AlertCircle, Mail, RefreshCw, Send, Trash2 } from 'lucide-react';
+import { Badge, Button, Card, Checkbox, Input, Label, LoadingScreen, Textarea } from '@/components/ui';
 import { formatDate } from '@/lib/utils';
 
 const memberSchema = z.object({
@@ -19,6 +19,7 @@ const bookingSchema = z.object({
   name: z.string(),
   email: z.string(),
   phone: z.string().optional(),
+  performanceDate: z.string().optional(),
   location: z.string(),
   note: z.string().optional(),
   notificationStatus: z.enum(['PENDING', 'SENT', 'FAILED']),
@@ -35,7 +36,10 @@ const payloadSchema = z.object({
     members: z.array(memberSchema),
     excludedMemberIds: z.array(z.string()),
     additionalRecipients: z.array(z.string()),
+    contactToEmail: z.string(),
+    contactFromEmail: z.string(),
     emailConfigured: z.boolean(),
+    senderConfigured: z.boolean(),
   }),
 });
 
@@ -61,10 +65,15 @@ export default function AdminPerformanceBookingsPage() {
   const [members, setMembers] = useState<MemberRecipient[]>([]);
   const [excludedMemberIds, setExcludedMemberIds] = useState<string[]>([]);
   const [additionalRecipients, setAdditionalRecipients] = useState('');
+  const [contactToEmail, setContactToEmail] = useState('');
+  const [contactFromEmail, setContactFromEmail] = useState('');
   const [emailConfigured, setEmailConfigured] = useState(false);
+  const [senderConfigured, setSenderConfigured] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [workingBookingId, setWorkingBookingId] = useState<string | null>(null);
+  const [replyingBookingId, setReplyingBookingId] = useState<string | null>(null);
+  const [replyMessage, setReplyMessage] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -81,7 +90,10 @@ export default function AdminPerformanceBookingsPage() {
     setMembers(parsed.data.data.members);
     setExcludedMemberIds(parsed.data.data.excludedMemberIds);
     setAdditionalRecipients(parsed.data.data.additionalRecipients.join('\n'));
+    setContactToEmail(parsed.data.data.contactToEmail);
+    setContactFromEmail(parsed.data.data.contactFromEmail);
     setEmailConfigured(parsed.data.data.emailConfigured);
+    setSenderConfigured(parsed.data.data.senderConfigured);
   }, []);
 
   useEffect(() => {
@@ -118,6 +130,11 @@ export default function AdminPerformanceBookingsPage() {
     () => new Set(additionalRecipients.split(/[\n,;]+/).map((email) => email.trim().toLowerCase()).filter(Boolean)).size,
     [additionalRecipients]
   );
+  const contactEmailsValid = useMemo(
+    () => z.string().email().safeParse(contactToEmail.trim()).success &&
+      z.string().email().safeParse(contactFromEmail.trim()).success,
+    [contactFromEmail, contactToEmail]
+  );
 
   const saveRecipients = async () => {
     setIsSaving(true);
@@ -128,15 +145,21 @@ export default function AdminPerformanceBookingsPage() {
       const response = await fetch('/api/admin/performance-bookings', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ excludedMemberIds, additionalRecipients: emails }),
+        body: JSON.stringify({
+          contactToEmail,
+          contactFromEmail,
+          excludedMemberIds,
+          additionalRecipients: emails,
+        }),
       });
       const payload = await readResponse(response);
       if (!response.ok || payload.success !== true) {
-        throw new Error(typeof payload.error === 'string' ? payload.error : 'Failed to save notification recipients.');
+        throw new Error(typeof payload.error === 'string' ? payload.error : 'Failed to save performance request email settings.');
       }
 
       setAdditionalRecipients(emails.join('\n'));
-      setSuccess('Performance request recipients saved.');
+      await loadData();
+      setSuccess('Performance request email settings and recipients saved.');
     } catch (saveError) {
       setError(getErrorMessage(saveError));
     } finally {
@@ -158,6 +181,31 @@ export default function AdminPerformanceBookingsPage() {
       setSuccess(`Notification for the request from "${booking.name}" sent.`);
     } catch (sendError) {
       setError(getErrorMessage(sendError));
+    } finally {
+      setWorkingBookingId(null);
+    }
+  };
+
+  const sendReply = async (booking: Booking) => {
+    setWorkingBookingId(booking.id);
+    setError(null);
+    setSuccess(null);
+    try {
+      const response = await fetch(`/api/admin/performance-bookings/${encodeURIComponent(booking.id)}/reply`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: replyMessage }),
+      });
+      const payload = await readResponse(response);
+      if (!response.ok || payload.success !== true) {
+        throw new Error(typeof payload.error === 'string' ? payload.error : 'Failed to send the reply.');
+      }
+
+      setReplyingBookingId(null);
+      setReplyMessage('');
+      setSuccess(`Branded reply sent to ${booking.email}.`);
+    } catch (replyError) {
+      setError(getErrorMessage(replyError));
     } finally {
       setWorkingBookingId(null);
     }
@@ -208,16 +256,47 @@ export default function AdminPerformanceBookingsPage() {
         {success && <p role="status" className="mb-6 text-sm text-uniform">{success}</p>}
         {!emailConfigured && (
           <div role="alert" className="mb-6 border border-ballpoint/30 bg-ballpoint/5 p-4 text-sm text-ink">
-            Performance requests can still be saved, but email alerts are not configured. Add <code>RESEND_API_KEY</code> and a verified <code>BOOKING_FROM_EMAIL</code> to the server environment before relying on notifications.
+            Notifications need a Contact To address. Notifications and replies also require a Contact From address verified with Resend and <code>RESEND_API_KEY</code>.
           </div>
         )}
 
         <Card variant="glass" className="mb-10 p-6">
           <div className="mb-5">
-            <h2 className="text-2xl font-display text-ink">Notification recipients</h2>
+            <h2 className="text-2xl font-display text-ink">Email routing &amp; notification recipients</h2>
             <p className="mt-1 text-sm text-ink/55">
-              Selected members and additional addresses receive performance request emails privately via BCC. The sending address also receives a copy.
+              The Contact To address receives each request directly. Selected members and additional addresses receive a private BCC copy. Contact To is independent of Contact From.
             </p>
+          </div>
+
+          <div className="mb-6 grid gap-5 md:grid-cols-2">
+            <div>
+              <Label htmlFor="booking-contact-to">Contact To Email</Label>
+              <Input
+                id="booking-contact-to"
+                type="email"
+                required
+                maxLength={254}
+                value={contactToEmail}
+                onChange={(event) => setContactToEmail(event.target.value)}
+                placeholder="bookings@your-domain.com"
+                className="mt-2"
+              />
+              <p className="mt-2 text-xs text-ink/50">Primary inbox for performance request notifications.</p>
+            </div>
+            <div>
+              <Label htmlFor="booking-contact-from">Contact From Email</Label>
+              <Input
+                id="booking-contact-from"
+                type="email"
+                required
+                maxLength={254}
+                value={contactFromEmail}
+                onChange={(event) => setContactFromEmail(event.target.value)}
+                placeholder="bookings@your-verified-domain.com"
+                className="mt-2"
+              />
+              <p className="mt-2 text-xs text-ink/50">Sender for notifications and replies. This address must be verified with Resend.</p>
+            </div>
           </div>
 
           <div className="grid gap-6 lg:grid-cols-2">
@@ -269,8 +348,8 @@ export default function AdminPerformanceBookingsPage() {
             </div>
           </div>
 
-          <Button type="button" className="mt-5" disabled={isSaving} onClick={() => void saveRecipients()}>
-            {isSaving ? 'Saving...' : 'Save Recipients'}
+          <Button type="button" className="mt-5" disabled={isSaving || !contactEmailsValid} onClick={() => void saveRecipients()}>
+            {isSaving ? 'Saving...' : 'Save Email Settings & Recipients'}
           </Button>
         </Card>
 
@@ -314,18 +393,80 @@ export default function AdminPerformanceBookingsPage() {
                       <div><dt className="inline font-medium text-ink">Email: </dt><dd className="inline break-all text-ink/70">{booking.email}</dd></div>
                       <div><dt className="inline font-medium text-ink">Phone: </dt><dd className="inline text-ink/70">{booking.phone || 'Not provided'}</dd></div>
                       <div><dt className="inline font-medium text-ink">Performance location / venue: </dt><dd className="inline text-ink/70">{booking.location || 'Not provided'}</dd></div>
+                      <div><dt className="inline font-medium text-ink">Requested performance date: </dt><dd className="inline text-ink/70">{booking.performanceDate ? formatDate(new Date(`${booking.performanceDate}T00:00:00`)) : 'Not specified'}</dd></div>
                     </dl>
-                    {booking.note && <p className="mt-3 whitespace-pre-wrap text-sm text-ink/70"><span className="font-medium text-ink">Note: </span>{booking.note}</p>}
+                    {booking.note && <p className="mt-3 whitespace-pre-wrap text-sm text-ink/70"><span className="font-medium text-ink">Additional performance details: </span>{booking.note}</p>}
                     {booking.notificationStatus === 'SENT' && (
                       <p className="mt-2 text-xs text-ink/45">
-                        Sent to {booking.notificationRecipientCount} configured recipient{booking.notificationRecipientCount === 1 ? '' : 's'}; the sending address also received a copy.
+                        Sent to the Contact To inbox and {Math.max(0, booking.notificationRecipientCount - 1)} BCC recipient{booking.notificationRecipientCount - 1 === 1 ? '' : 's'}.
                       </p>
                     )}
                     {booking.notificationError && (
                       <p className="mt-2 text-sm text-stamp">{booking.notificationError}</p>
                     )}
+                    {replyingBookingId === booking.id && (
+                      <form
+                        className="mt-5 border-t border-ink/15 pt-4"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          void sendReply(booking);
+                        }}
+                      >
+                        <Label htmlFor={`reply-message-${booking.id}`}>Message to requester</Label>
+                        <p className="mb-2 mt-1 text-xs text-ink/55">
+                          This will be sent to {booking.email} from the site&apos;s configured sender with the Area Boys branding.
+                        </p>
+                        <Textarea
+                          id={`reply-message-${booking.id}`}
+                          required
+                          rows={5}
+                          maxLength={5000}
+                          value={replyMessage}
+                          onChange={(event) => setReplyMessage(event.target.value)}
+                          placeholder="Write your response..."
+                        />
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <Button
+                            type="submit"
+                            size="sm"
+                            disabled={!senderConfigured || !replyMessage.trim() || workingBookingId === booking.id}
+                          >
+                            <Send className="mr-2 h-4 w-4" />
+                            {workingBookingId === booking.id ? 'Sending...' : 'Send Branded Reply'}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="glass"
+                            disabled={workingBookingId === booking.id}
+                            onClick={() => {
+                              setReplyingBookingId(null);
+                              setReplyMessage('');
+                            }}
+                          >
+                            Cancel
+                          </Button>
+                        </div>
+                      </form>
+                    )}
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={!senderConfigured || workingBookingId === booking.id}
+                      title={!senderConfigured ? 'Configure the booking email sender before replying.' : undefined}
+                      onClick={() => {
+                        setError(null);
+                        setSuccess(null);
+                        setReplyMessage('');
+                        setReplyingBookingId((current) => current === booking.id ? null : booking.id);
+                      }}
+                    >
+                      <Mail className="mr-2 h-4 w-4" />
+                      {replyingBookingId === booking.id ? 'Close Reply' : 'Reply to Requester'}
+                    </Button>
                     {booking.notificationStatus === 'FAILED' && (
                       <Button
                         type="button"

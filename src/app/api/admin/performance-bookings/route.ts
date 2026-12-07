@@ -8,6 +8,8 @@ import {
 } from '@/lib/storage';
 
 const RecipientSettingsSchema = z.object({
+  contactToEmail: z.string().trim().email().max(254),
+  contactFromEmail: z.string().trim().email().max(254),
   excludedMemberIds: z.array(z.string().min(1)).max(1000),
   additionalRecipients: z.array(z.string().trim().email()).max(100),
 });
@@ -28,6 +30,8 @@ export async function GET() {
       if (user.role !== 'MEMBER' || !user.email || !z.string().email().safeParse(user.email).success) return [];
       return [{ id: user.id, username: user.username, email: user.email }];
     }).sort((a, b) => a.username.localeCompare(b.username));
+    const contactToEmail = settings.contactToEmail || process.env.BOOKING_TO_EMAIL?.trim() || '';
+    const contactFromEmail = settings.contactFromEmail || process.env.BOOKING_FROM_EMAIL?.trim() || '';
 
     return NextResponse.json({
       success: true,
@@ -36,9 +40,16 @@ export async function GET() {
         members,
         excludedMemberIds: settings.excludedMemberIds,
         additionalRecipients: settings.additionalRecipients,
+        contactToEmail,
+        contactFromEmail,
         emailConfigured: Boolean(
           process.env.RESEND_API_KEY?.trim() &&
-          z.string().email().safeParse(process.env.BOOKING_FROM_EMAIL?.trim()).success
+          z.string().email().safeParse(contactToEmail).success &&
+          z.string().email().safeParse(contactFromEmail).success
+        ),
+        senderConfigured: Boolean(
+          process.env.RESEND_API_KEY?.trim() &&
+          z.string().email().safeParse(contactFromEmail).success
         ),
       },
     });
@@ -86,13 +97,15 @@ export async function PUT(request: NextRequest) {
     }
 
     const settings = await performanceBookingSettingsStorage.upsert({
+      contactToEmail: parsed.data.contactToEmail.toLowerCase(),
+      contactFromEmail: parsed.data.contactFromEmail.toLowerCase(),
       excludedMemberIds: [...new Set(parsed.data.excludedMemberIds)],
       additionalRecipients: [...new Set(parsed.data.additionalRecipients.map((email) => email.toLowerCase()))],
     });
 
-    return NextResponse.json({ success: true, data: settings, message: 'Performance request recipients saved.' });
+    return NextResponse.json({ success: true, data: settings, message: 'Performance request email settings and recipients saved.' });
   } catch (error) {
     console.error('Error saving performance request recipients:', error);
-    return NextResponse.json({ success: false, error: 'Failed to save notification recipients.' }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Failed to save performance request email settings.' }, { status: 500 });
   }
 }

@@ -65,6 +65,7 @@ export interface PerformanceBooking {
   name: string;
   email: string;
   phone?: string;
+  performanceDate?: string;
   location: string;
   note?: string;
   notificationStatus: 'PENDING' | 'SENT' | 'FAILED';
@@ -75,6 +76,8 @@ export interface PerformanceBooking {
   updatedAt: string;
 }
 export interface PerformanceBookingSettings {
+  contactToEmail?: string;
+  contactFromEmail?: string;
   excludedMemberIds: string[];
   additionalRecipients: string[];
   updatedAt?: string;
