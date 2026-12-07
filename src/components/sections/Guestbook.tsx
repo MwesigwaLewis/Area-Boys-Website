@@ -255,7 +255,7 @@ export default function Guestbook({
                   : 'No messages yet. Be the first to sign the register.'}
             </p>
           ) : (
-            <div className="space-y-5 max-w-2xl">
+            <div className="grid w-full grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {visibleEntries.map((entry) => (
                 <Card key={entry.id} variant="default" className="p-5">
                   <div className="flex items-start gap-4">
@@ -299,7 +299,7 @@ export default function Guestbook({
         </div>
 
         {sortedEntries.length > 0 && (
-          <nav className="mt-6 flex max-w-2xl flex-wrap items-center justify-between gap-3" aria-label="Guestbook pages">
+          <nav className="mt-6 flex w-full flex-wrap items-center justify-between gap-3" aria-label="Guestbook pages">
             <p className="text-sm text-ink/55">
               Showing {(safePage - 1) * pageSize + 1}–{Math.min(safePage * pageSize, sortedEntries.length)} of {sortedEntries.length}
             </p>
