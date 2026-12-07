@@ -31,6 +31,7 @@ export type {
   Memory,
   Event,
   PerformanceBooking,
+  PerformanceBookingReply,
   PerformanceBookingSettings,
   Performance,
   MediaEngagementContentType,

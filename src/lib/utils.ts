@@ -21,6 +21,22 @@ export function formatDate(date: Date | string, options?: Intl.DateTimeFormatOpt
   });
 }
 
+export function getTodayDateInputValue(): string {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Africa/Kampala',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const getPart = (type: 'year' | 'month' | 'day') => {
+    const value = parts.find((part) => part.type === type)?.value;
+    if (!value) throw new Error(`Unable to determine the current ${type} in Africa/Kampala.`);
+    return value;
+  };
+
+  return `${getPart('year')}-${getPart('month')}-${getPart('day')}`;
+}
+
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) {
     throw new RangeError('Byte count must be a non-negative finite number');

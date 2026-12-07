@@ -4,6 +4,7 @@ import { auth } from '@/lib/auth';
 import {
   performanceBookingSettingsStorage,
   performanceBookingStorage,
+  performanceBookingReplyStorage,
   userStorage,
 } from '@/lib/storage';
 
@@ -21,8 +22,9 @@ export async function GET() {
       return NextResponse.json({ success: false, error: 'You are not authorized to access this resource.' }, { status: 403 });
     }
 
-    const [bookings, users, settings] = await Promise.all([
+    const [bookings, replies, users, settings] = await Promise.all([
       performanceBookingStorage.list(),
+      performanceBookingReplyStorage.list(),
       userStorage.list(),
       performanceBookingSettingsStorage.get(),
     ]);
@@ -37,6 +39,7 @@ export async function GET() {
       success: true,
       data: {
         bookings: bookings.sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+        replies: replies.sort((a, b) => b.sentAt.localeCompare(a.sentAt)),
         members,
         excludedMemberIds: settings.excludedMemberIds,
         additionalRecipients: settings.additionalRecipients,

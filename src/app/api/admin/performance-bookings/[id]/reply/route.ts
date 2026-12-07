@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { auth } from '@/lib/auth';
-import { performanceBookingStorage } from '@/lib/storage';
+import { performanceBookingReplyStorage, performanceBookingStorage } from '@/lib/storage';
 import { sendPerformanceBookingReply } from '@/lib/performance-booking-email';
 
 const ReplySchema = z.object({
@@ -39,8 +39,29 @@ export async function POST(
     }
 
     await sendPerformanceBookingReply(booking, parsed.data.message);
+    const sentAt = new Date().toISOString();
+    let reply: Awaited<ReturnType<typeof performanceBookingReplyStorage.create>>;
+    try {
+      reply = await performanceBookingReplyStorage.create({
+        bookingId: booking.id,
+        message: parsed.data.message,
+        sentAt,
+        createdAt: sentAt,
+        updatedAt: sentAt,
+      });
+    } catch (historyError) {
+      console.error('Performance reply was sent but its history could not be saved:', historyError);
+      return NextResponse.json({
+        success: true,
+        historySaved: false,
+        message: 'The reply email was sent, but its Sent history could not be saved. Do not send it again.',
+      });
+    }
+
     return NextResponse.json({
       success: true,
+      historySaved: true,
+      reply,
       message: `Branded reply sent to ${booking.email}.`,
     });
   } catch (error) {

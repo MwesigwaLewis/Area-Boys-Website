@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { performanceBookingStorage } from '@/lib/storage';
+import { performanceBookingReplyStorage, performanceBookingStorage } from '@/lib/storage';
 
 export async function DELETE(
   _request: Request,
@@ -18,6 +18,12 @@ export async function DELETE(
       return NextResponse.json({ success: false, error: 'Booking request not found.' }, { status: 404 });
     }
 
+    const replies = await performanceBookingReplyStorage.list();
+    await Promise.all(
+      replies
+        .filter((reply) => reply.bookingId === id)
+        .map((reply) => performanceBookingReplyStorage.delete(reply.id))
+    );
     await performanceBookingStorage.delete(id);
     return NextResponse.json({ success: true, message: 'Performance request deleted.' });
   } catch (error) {

@@ -75,6 +75,14 @@ export interface PerformanceBooking {
   createdAt: string;
   updatedAt: string;
 }
+export interface PerformanceBookingReply {
+  id: string;
+  bookingId: string;
+  message: string;
+  sentAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
 export interface PerformanceBookingSettings {
   contactToEmail?: string;
   contactFromEmail?: string;
@@ -502,6 +510,7 @@ export const albumStorage = createGenericStorage<Album>('album', ['slug']);
 export const memoryStorage = createGenericStorage<Memory>('memory', ['slug']);
 export const eventStorage = createGenericStorage<Event>('event', ['slug']);
 export const performanceBookingStorage = createGenericStorage<PerformanceBooking>('performanceBooking');
+export const performanceBookingReplyStorage = createGenericStorage<PerformanceBookingReply>('performanceBookingReply', ['bookingId']);
 export const performanceBookingSettingsStorage = {
   async get(): Promise<PerformanceBookingSettings> {
     const currentSettings = await redis.get<PerformanceBookingSettings>('performance-booking:settings');
@@ -531,6 +540,6 @@ export async function clearAllData(): Promise<void> { const keys = await redis.k
 export function getRedisClient() { return redis; }
 export async function initializeDefaultData(): Promise<void> { const settings = await siteSettingsStorage.get(); if (!settings) await siteSettingsStorage.upsert({}); }
 
-const redisStorage = { redis, userStorage, sessionStorage, memberStorage, siteSettingsStorage, heroStorage, featureToggleStorage, mediaStorage, mediaEngagementStorage, storyStorage, timelineStorage, songStorage, albumStorage, memoryStorage, eventStorage, performanceBookingStorage, performanceBookingSettingsStorage, performanceStorage, updateStorage, updateCategoryStorage, guestbookStorage, notificationStorage, activityLogStorage, seoMetadataStorage, createGenericStorage, clearAllData, getRedisClient, initializeDefaultData };
+const redisStorage = { redis, userStorage, sessionStorage, memberStorage, siteSettingsStorage, heroStorage, featureToggleStorage, mediaStorage, mediaEngagementStorage, storyStorage, timelineStorage, songStorage, albumStorage, memoryStorage, eventStorage, performanceBookingStorage, performanceBookingReplyStorage, performanceBookingSettingsStorage, performanceStorage, updateStorage, updateCategoryStorage, guestbookStorage, notificationStorage, activityLogStorage, seoMetadataStorage, createGenericStorage, clearAllData, getRedisClient, initializeDefaultData };
 
 export default redisStorage;

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { performanceBookingStorage, getRedisClient } from '@/lib/storage';
 import { getPublicSiteConfig } from '@/lib/public-site-config';
 import { notifyPerformanceBooking } from '@/lib/performance-booking-email';
+import { getTodayDateInputValue } from '@/lib/utils';
 
 const BookingRequestSchema = z.object({
   name: z.string().trim().min(1).max(100),
@@ -15,7 +16,8 @@ const BookingRequestSchema = z.object({
     .refine((value) => {
       const date = new Date(`${value}T00:00:00.000Z`);
       return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
-    }, 'Enter a valid performance date.'),
+    }, 'Enter a valid performance date.')
+    .refine((value) => value >= getTodayDateInputValue(), 'Choose today or a future date.'),
   note: z.string().trim().max(2000).optional().default(''),
   website: z.string().max(0).optional().default(''),
 });

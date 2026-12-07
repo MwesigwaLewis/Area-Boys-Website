@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { Button, Card, Input, Label, Textarea } from '@/components/ui';
+import { getTodayDateInputValue } from '@/lib/utils';
 
 interface ApiResponse {
   success?: boolean;
@@ -13,6 +14,7 @@ interface ApiResponse {
 export function PerformanceBookingForm() {
   const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [minimumPerformanceDate, setMinimumPerformanceDate] = useState('');
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -64,7 +66,13 @@ export function PerformanceBookingForm() {
 
   return (
     <div className="mt-6">
-      <Button type="button" onClick={() => setIsOpen((open) => !open)}>
+      <Button
+        type="button"
+        onClick={() => {
+          setMinimumPerformanceDate(getTodayDateInputValue());
+          setIsOpen((open) => !open);
+        }}
+      >
         {isOpen ? 'Close Request Form' : 'Book the Band'}
       </Button>
 
@@ -139,7 +147,9 @@ export function PerformanceBookingForm() {
                 id="performance-booking-date"
                 type="date"
                 required
+                min={minimumPerformanceDate || undefined}
                 value={formData.performanceDate}
+                onFocus={() => setMinimumPerformanceDate(getTodayDateInputValue())}
                 onChange={(event) => updateField('performanceDate', event.target.value)}
               />
             </div>
