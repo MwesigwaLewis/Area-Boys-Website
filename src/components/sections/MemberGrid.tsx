@@ -3,8 +3,9 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { Card, Badge } from '@/components/ui';
+import InstrumentIcon from '@/components/InstrumentIcon';
 import { cn, getInitials, truncate } from '@/lib/utils';
-import { Music, School, Globe } from 'lucide-react';
+import { School, Globe } from 'lucide-react';
 
 interface Member {
   id: string;
@@ -105,7 +106,7 @@ export default function MemberGrid({
                 <div className="flex flex-wrap gap-2 mb-3">
                   {member.instrument && (
                     <span className="inline-flex items-center gap-1 text-xs text-ink/60 border border-ink/20 px-2 py-0.5">
-                      <Music className="w-3 h-3" /> {member.instrument}
+                      <InstrumentIcon instrument={member.instrument} className="w-3 h-3" /> {member.instrument}
                     </span>
                   )}
                   {member.currentSchool && (

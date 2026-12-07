@@ -5,6 +5,7 @@ const PUBLIC_FEATURE_BY_PATH: Record<string, string> = {
   '/music': 'music',
   '/memories': 'memories',
   '/events': 'events',
+  '/performances': 'events',
   '/updates': 'updates',
   '/contact': 'contact',
 };

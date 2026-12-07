@@ -6,6 +6,7 @@ import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { Card, Button, Input, Select, SelectItem, Badge, Avatar, MediaPreview, LoadingScreen } from '@/components/ui';
 import { cn, formatDate, formatFileSize, truncate } from '@/lib/utils';
+import { uploadAdminMedia } from '@/lib/admin-media-upload';
 import { 
   Plus, 
   Search, 
@@ -80,37 +81,33 @@ export default function AdminMediaPage() {
     setIsUploading(true);
 
     try {
+      let uploadedCount = 0;
       let reusedCount = 0;
+      const uploadErrors: string[] = [];
       for (const file of Array.from(files)) {
-        // Validate file
-        if (file.size > 10 * 1024 * 1024) {
-          setError(`File ${file.name} is too large. Max 10MB`);
-          continue;
+        try {
+          const media = await uploadAdminMedia(file, {
+            altText: file.name.split('.')[0],
+            isPublic: true,
+          });
+          uploadedCount += 1;
+          if (media.reused) reusedCount += 1;
+        } catch (uploadError) {
+          uploadErrors.push(
+            `${file.name}: ${uploadError instanceof Error ? uploadError.message : 'Upload failed for an unknown reason.'}`
+          );
         }
-
-        const formData = new FormData();
-        formData.append('file', file);
-        formData.append('altText', file.name.split('.')[0]);
-        formData.append('isPublic', 'true');
-
-        const response = await fetch('/api/media', {
-          method: 'POST',
-          body: formData,
-        });
-        const data = await response.json();
-
-        if (!response.ok || !data.success) {
-          throw new Error(data.error || 'Failed to upload file');
-        }
-        if (data.reused) reusedCount += 1;
       }
-      
-      setSuccess(reusedCount
-        ? `${files.length} file(s) processed; ${reusedCount} duplicate(s) reused from the media library.`
-        : `${files.length} file(s) uploaded successfully!`);
-      fetchMedia();
+
+      if (uploadedCount > 0) {
+        setSuccess(reusedCount
+          ? `${uploadedCount} file(s) processed; ${reusedCount} duplicate(s) reused from the media library.`
+          : `${uploadedCount} file(s) uploaded successfully.`);
+        await fetchMedia();
+      }
+      if (uploadErrors.length > 0) setError(uploadErrors.join(' '));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'An error occurred during upload');
+      setError(err instanceof Error ? err.message : 'Upload failed for an unknown reason. Please retry.');
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) {
@@ -319,7 +316,7 @@ export default function AdminMediaPage() {
           </div>
 
           {error && (
-            <div className="p-4 bg-destructive/10 border border-destructive/20 rounded-lg mb-6 flex items-center gap-2">
+            <div role="alert" className="p-4 bg-destructive/10 border border-destructive/20 rounded-lg mb-6 flex items-center gap-2">
               <AlertCircle className="w-5 h-5 text-destructive flex-shrink-0" />
               <p className="text-destructive text-sm">{error}</p>
             </div>

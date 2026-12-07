@@ -20,6 +20,7 @@ const NAV_ITEMS = [
   { href: '/music', label: 'Music', feature: 'music' },
   { href: '/memories', label: 'Memories', feature: 'memories' },
   { href: '/events', label: 'Events', feature: 'events' },
+  { href: '/performances', label: 'Performances', feature: 'events' },
   { href: '/updates', label: 'Updates', feature: 'updates' },
   { href: '/contact', label: 'Contact', feature: 'contact' },
 ];
@@ -65,6 +66,21 @@ export function Header({
             }))
           : []
         : NAV_ITEMS.map((item) => ({ ...item, key: item.href, isExternal: false, children: [] }));
+
+      if (
+        navigation?.isActive &&
+        featureFlags.events &&
+        !source.some((item) => item.href === '/performances')
+      ) {
+        source.push({
+          key: '/performances',
+          href: '/performances',
+          label: 'Performances',
+          feature: 'events',
+          isExternal: false,
+          children: [],
+        });
+      }
 
       return source.filter((item) =>
         (!item.feature || featureFlags[item.feature]) &&

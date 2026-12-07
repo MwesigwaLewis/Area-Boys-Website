@@ -1,5 +1,8 @@
+'use client';
+
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
+import { VideoPlayer } from './VideoPlayer';
 
 export interface PreviewableMedia {
   url: string;
@@ -35,11 +38,25 @@ export function MediaPreview({
   const isVideo = media.mediaType === 'VIDEO' || media.mimeType?.startsWith('video/');
 
   if (isVideo) {
+    if (controls) {
+      return (
+        <VideoPlayer
+          src={media.url}
+          poster={media.thumbnailUrl || undefined}
+          alt={alt}
+          muted={muted}
+          preload={preload}
+          videoClassName={className}
+          objectPosition={objectPosition}
+        />
+      );
+    }
+
     return (
       <video
         src={media.url}
         poster={media.thumbnailUrl || undefined}
-        controls={controls}
+        controls={false}
         muted={muted}
         playsInline
         preload={preload}

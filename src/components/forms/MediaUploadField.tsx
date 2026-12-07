@@ -1,8 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useSession } from 'next-auth/react';
 import { MediaPreview } from '@/components/ui';
 import { Upload, X, Music, FileText, Loader2, AlertCircle } from 'lucide-react';
+import { MEDIA_CONFIG } from '@/lib/constants';
+import { uploadAdminMedia } from '@/lib/admin-media-upload';
 
 type UploadKind = 'image' | 'audio' | 'video' | 'file' | 'media';
 
@@ -41,8 +44,11 @@ export function MediaUploadField({
   kind = 'image',
   helpText,
 }: MediaUploadFieldProps) {
+  const { data: session } = useSession();
+  const isAdmin = session?.user?.role === 'ADMIN';
   const inputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [uploadStatus, setUploadStatus] = useState('Uploading...');
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | undefined>(initialPreviewUrl);
@@ -57,32 +63,59 @@ export function MediaUploadField({
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!isAdmin && file.size > MEDIA_CONFIG.maxFileSize) {
+      setError('Member uploads are limited to 10 MB per file. Choose a smaller file and try again.');
+      e.target.value = '';
+      return;
+    }
+
     setError(null);
     setNotice(null);
     setIsUploading(true);
+    setUploadStatus('Checking for duplicates...');
     setFileName(file.name);
     setPreviewKind(getUploadKind(file.type, kind));
 
     try {
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('isPublic', 'true');
+      if (isAdmin) {
+        const media = await uploadAdminMedia(file, {
+          altText: file.name,
+          isPublic: true,
+          onStatus: (status) => {
+            setUploadStatus(status === 'checking' ? 'Checking for duplicates...' : 'Uploading...');
+          },
+        });
+        onChange(media.id, media.url, media.mediaType);
+        if (file.type.startsWith('image/') || file.type.startsWith('video/')) {
+          setPreviewUrl(media.url);
+        }
+        if (media.reused) setNotice('An identical file already exists; the existing media item was reused.');
+      } else {
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('isPublic', 'true');
 
-      const res = await fetch('/api/media', { method: 'POST', body: formData });
-      const data = await res.json();
+        const res = await fetch('/api/media', { method: 'POST', body: formData });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data.success) {
+          throw new Error(data?.error || `The upload request failed (${res.status}). Please retry with a smaller file.`);
+        }
 
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Upload failed');
+        const selectedMediaType = data.data.mediaType || file.type;
+        onChange(data.data.id, data.data.url, selectedMediaType);
+        if (file.type.startsWith('image/') || file.type.startsWith('video/')) {
+          setPreviewUrl(data.data.url);
+        }
+        if (data.reused) setNotice('Loaded.');
       }
-
-      const selectedMediaType = data.data.mediaType || file.type;
-      onChange(data.data.id, data.data.url, selectedMediaType);
-      if (file.type.startsWith('image/') || file.type.startsWith('video/')) {
-        setPreviewUrl(data.data.url);
-      }
-      if (data.reused) setNotice('Loaded.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Upload failed. Please try again.');
+      setError(
+        err instanceof TypeError && /fetch/i.test(err.message)
+          ? 'Could not reach the upload service. Check your connection and retry.'
+          : err instanceof Error
+            ? err.message
+            : 'Upload failed for an unknown reason. Please retry.'
+      );
     } finally {
       setIsUploading(false);
       if (inputRef.current) inputRef.current.value = '';
@@ -142,7 +175,7 @@ export function MediaUploadField({
           {isUploading ? (
             <>
               <Loader2 className="w-6 h-6 text-ballpoint animate-spin" />
-              <span className="text-ink/60 text-sm">Uploading...</span>
+              <span className="text-ink/60 text-sm">{uploadStatus}</span>
             </>
           ) : (
             <>
@@ -156,12 +189,19 @@ export function MediaUploadField({
       <input ref={inputRef} type="file" accept={accept} onChange={handleFileChange} className="hidden" />
 
       {error && (
-        <p className="text-stamp text-xs flex items-center gap-1">
+        <p role="alert" className="text-stamp text-xs flex items-center gap-1">
           <AlertCircle className="w-3.5 h-3.5" /> {error}
         </p>
       )}
       {notice && !error && <p role="status" className="text-ballpoint text-xs">{notice}</p>}
       {helpText && !error && !notice && <p className="text-ink/45 text-xs">{helpText}</p>}
+      {!error && !notice && (
+        <p className="text-ink/45 text-xs">
+          {isAdmin
+            ? 'Large administrator uploads go directly to cloud storage; provider limits still apply.'
+            : 'Member uploads are limited to 10 MB per file.'}
+        </p>
+      )}
     </div>
   );
 }

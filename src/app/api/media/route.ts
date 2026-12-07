@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { BlobError } from '@vercel/blob';
 import { auth } from '@/lib/auth';
 import { mediaStorage, memberStorage, uploadToBlob } from '@/lib/storage';
 import type { Media } from '@/lib/storage';
@@ -16,8 +17,7 @@ export const dynamic = 'force-dynamic';
 import { MEDIA_CONFIG, ERROR_MESSAGES, SUCCESS_MESSAGES } from '@/lib/constants';
 import { randomUUID } from 'crypto';
 import storage from '@/lib/db-helpers';
-
-class MediaVerificationError extends Error {}
+import { findExistingMediaByHash, MediaVerificationError } from '@/lib/media-deduplication';
 
 // Helper to process and upload a file to Vercel Blob storage.
 // Files are stored on Blob (not local disk) because the app runs on Vercel's
@@ -74,35 +74,6 @@ async function processUploadedFile(file: File, buffer: Buffer): Promise<{
     size: buffer.length,
     mimeType: file.type,
   };
-}
-
-async function findExistingMedia(contentHash: string, buffer: Buffer) {
-  const indexedMedia = await mediaStorage.findByContentHash(contentHash);
-  if (indexedMedia) return indexedMedia;
-
-  const candidates = (await mediaStorage.list()).filter(
-    (media) => media.size === buffer.length
-  );
-
-  for (const candidate of candidates) {
-    if (candidate.contentHash) {
-      if (candidate.contentHash === contentHash) return candidate;
-      continue;
-    }
-
-    const response = await fetch(candidate.url, { cache: 'no-store' });
-    if (!response.ok) {
-      console.error(`Unable to verify legacy media ${candidate.id}: blob request returned ${response.status}`);
-      throw new MediaVerificationError('Unable to check for an existing copy. Please retry the upload.');
-    }
-
-    const existingBuffer = Buffer.from(await response.arrayBuffer());
-    const existingHash = createHash('sha256').update(existingBuffer).digest('hex');
-    const indexedCandidate = await mediaStorage.update(candidate.id, { contentHash: existingHash });
-    if (existingHash === contentHash) return indexedCandidate || candidate;
-  }
-
-  return null;
 }
 
 async function removeDuplicateMedia(media: Media[]): Promise<Media[]> {
@@ -181,9 +152,9 @@ export async function POST(request: NextRequest) {
     }
     
     // Validate file size
-    if (file.size > MEDIA_CONFIG.maxFileSize) {
+    if (session.user.role !== 'ADMIN' && file.size > MEDIA_CONFIG.maxFileSize) {
       return NextResponse.json(
-        { success: false, error: ERROR_MESSAGES.VALIDATION.FILE_TOO_LARGE },
+        { success: false, error: 'Member uploads are limited to 10 MB per file. Choose a smaller file and try again.' },
         { status: 400 }
       );
     }
@@ -223,7 +194,7 @@ export async function POST(request: NextRequest) {
     
     const buffer = Buffer.from(await file.arrayBuffer());
     const contentHash = createHash('sha256').update(buffer).digest('hex');
-    const existingMedia = await findExistingMedia(contentHash, buffer);
+    const existingMedia = await findExistingMediaByHash(contentHash, buffer.length);
 
     if (existingMedia) {
       const media = relatedTo && relatedId
@@ -275,14 +246,20 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error('Error uploading media:', error);
+    const isIncompleteFormData = error instanceof TypeError &&
+      /formdata|boundary/i.test(error.message);
     return NextResponse.json(
       {
         success: false,
         error: error instanceof MediaVerificationError
           ? error.message
-          : 'Failed to upload media',
+          : isIncompleteFormData
+            ? 'The upload request was incomplete. Member files must be 10 MB or smaller; please choose a smaller file and retry.'
+            : error instanceof BlobError
+              ? `Cloud storage rejected the upload: ${error.message}`
+              : 'The file could not be saved to cloud storage or the media library. Please retry; contact an administrator if it continues.',
       },
-      { status: 500 }
+      { status: isIncompleteFormData ? 413 : 500 }
     );
   }
 }

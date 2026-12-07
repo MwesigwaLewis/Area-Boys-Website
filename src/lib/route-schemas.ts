@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { getYouTubeVideoId } from '@/lib/youtube';
 
 /**
  * Schemas shared between a top-level route.ts (list/create) and its
@@ -64,6 +65,38 @@ export const CreateEventSchema = z.object({
   songIds: z.array(z.string()).optional(),
 });
 export type CreateEventData = z.infer<typeof CreateEventSchema>;
+
+const PerformanceFieldsSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  description: z.string().max(2000).nullable().optional(),
+  date: z.string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .refine((value) => {
+      const date = new Date(`${value}T00:00:00.000Z`);
+      return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+    }, 'Enter a valid date')
+    .nullable()
+    .optional(),
+  location: z.string().max(200).nullable().optional(),
+  videoId: z.string().min(1).nullable().optional(),
+  youtubeUrl: z.string()
+    .trim()
+    .nullable()
+    .optional()
+    .refine((value) => !value || Boolean(getYouTubeVideoId(value)), 'Enter a valid YouTube video URL'),
+  eventId: z.string().nullable().optional(),
+  isPublic: z.boolean().default(true),
+  orderIndex: z.number().int().default(0),
+});
+export const CreatePerformanceSchema = PerformanceFieldsSchema.refine(
+  (data) => Boolean(data.videoId) !== Boolean(data.youtubeUrl?.trim()),
+  {
+    message: 'Choose either an uploaded video or a YouTube URL.',
+    path: ['youtubeUrl'],
+  }
+);
+export const UpdatePerformanceSchema = PerformanceFieldsSchema.partial();
+export type CreatePerformanceData = z.infer<typeof CreatePerformanceSchema>;
 
 export const CreateAlbumSchema = z.object({
   title: z.string().min(1).max(200),

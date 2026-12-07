@@ -1,0 +1,267 @@
+'use client';
+
+import { Maximize, Minimize, Pause, Play, Volume2, VolumeX } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { cn } from '@/lib/utils';
+import { pauseOtherVideoPlayers } from './video-playback';
+
+interface VideoPlayerProps {
+  src: string;
+  poster?: string;
+  alt: string;
+  muted?: boolean;
+  preload?: 'none' | 'metadata' | 'auto';
+  objectPosition?: string;
+  videoClassName?: string;
+}
+
+function formatTime(seconds: number) {
+  if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
+
+  const totalSeconds = Math.floor(seconds);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const remainingSeconds = totalSeconds % 60;
+
+  return hours
+    ? `${hours}:${String(minutes).padStart(2, '0')}:${String(remainingSeconds).padStart(2, '0')}`
+    : `${minutes}:${String(remainingSeconds).padStart(2, '0')}`;
+}
+
+export function VideoPlayer({
+  src,
+  poster,
+  alt,
+  muted = false,
+  preload = 'metadata',
+  objectPosition,
+  videoClassName,
+}: VideoPlayerProps) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const playerRef = useRef<HTMLDivElement>(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [isMuted, setIsMuted] = useState(muted);
+  const [volume, setVolume] = useState(1);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [error, setError] = useState('');
+
+  const updateCurrentTime = (video: HTMLVideoElement) => {
+    if (Number.isFinite(video.currentTime)) setCurrentTime(video.currentTime);
+  };
+
+  const updateDuration = (video: HTMLVideoElement) => {
+    if (Number.isFinite(video.duration) && video.duration > 0) {
+      setDuration(video.duration);
+      return;
+    }
+
+    const seekableRanges = video.seekable;
+    const lastSeekableRange = seekableRanges.length - 1;
+    if (lastSeekableRange >= 0) {
+      const seekableEnd = seekableRanges.end(lastSeekableRange);
+      setDuration(Number.isFinite(seekableEnd) && seekableEnd > 0 ? seekableEnd : 0);
+      return;
+    }
+
+    setDuration(0);
+  };
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(document.fullscreenElement === playerRef.current);
+    };
+
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+  }, []);
+
+  const togglePlayback = async () => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    if (video.paused) {
+      setError('');
+      try {
+        await video.play();
+      } catch {
+        setError('Unable to play this video. Please try again.');
+      }
+    } else {
+      video.pause();
+    }
+  };
+
+  const toggleMute = () => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    if (video.muted || volume === 0) {
+      const nextVolume = volume === 0 ? 0.65 : volume;
+      video.volume = nextVolume;
+      video.muted = false;
+      setVolume(nextVolume);
+      setIsMuted(false);
+    } else {
+      video.muted = true;
+      setIsMuted(true);
+    }
+  };
+
+  const handleVolumeChange = (nextVolume: number) => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    video.volume = nextVolume;
+    video.muted = nextVolume === 0;
+    setVolume(nextVolume);
+    setIsMuted(nextVolume === 0);
+  };
+
+  const toggleFullscreen = async () => {
+    const player = playerRef.current;
+    if (!player) return;
+
+    try {
+      if (document.fullscreenElement === player) {
+        await document.exitFullscreen();
+      } else {
+        await player.requestFullscreen();
+      }
+    } catch {
+      setError('Fullscreen is not available in this browser.');
+    }
+  };
+
+  return (
+    <div
+      ref={playerRef}
+      className="relative h-full w-full overflow-hidden bg-black text-white"
+    >
+      <video
+        ref={videoRef}
+        src={src}
+        poster={poster}
+        controls={false}
+        muted={isMuted}
+        playsInline
+        preload={preload}
+        aria-label={alt}
+        onClick={() => void togglePlayback()}
+        onPlay={(event) => pauseOtherVideoPlayers(event.currentTarget)}
+        onPause={(event) => {
+          setIsPlaying(false);
+          updateCurrentTime(event.currentTarget);
+        }}
+        onPlaying={() => setIsPlaying(true)}
+        onEnded={() => setIsPlaying(false)}
+        onTimeUpdate={(event) => {
+          updateCurrentTime(event.currentTarget);
+          updateDuration(event.currentTarget);
+        }}
+        onSeeking={(event) => updateCurrentTime(event.currentTarget)}
+        onSeeked={(event) => updateCurrentTime(event.currentTarget)}
+        onProgress={(event) => updateDuration(event.currentTarget)}
+        onCanPlay={(event) => updateDuration(event.currentTarget)}
+        onLoadedMetadata={(event) => updateDuration(event.currentTarget)}
+        onDurationChange={(event) => updateDuration(event.currentTarget)}
+        onEmptied={() => {
+          setCurrentTime(0);
+          setDuration(0);
+        }}
+        onError={() => setError('This video could not be loaded.')}
+        className={cn('h-full w-full object-contain', videoClassName)}
+        style={objectPosition ? { objectPosition } : undefined}
+      />
+
+      {!isPlaying && (
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            void togglePlayback();
+          }}
+          aria-label={`Play ${alt}`}
+          className="absolute left-1/2 top-1/2 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/60 bg-black/65 text-white shadow-lg transition hover:scale-105 hover:bg-ballpoint focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+        >
+          <Play className="ml-1 h-7 w-7 fill-current" />
+        </button>
+      )}
+
+      <div
+        className="absolute inset-x-0 bottom-0 flex items-center gap-2 bg-gradient-to-t from-black/95 via-black/75 to-transparent px-3 pb-3 pt-8 sm:gap-3 sm:px-4"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <button
+          type="button"
+          onClick={() => void togglePlayback()}
+          aria-label={isPlaying ? 'Pause video' : 'Play video'}
+          className="shrink-0 rounded p-1.5 transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+        >
+          {isPlaying ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5 fill-current" />}
+        </button>
+
+        <input
+          type="range"
+          min={0}
+          max={duration || 1}
+          step={0.1}
+          value={duration ? Math.min(currentTime, duration) : 0}
+          disabled={!duration}
+          onChange={(event) => {
+            const nextTime = Number(event.currentTarget.value);
+            if (videoRef.current) videoRef.current.currentTime = nextTime;
+            setCurrentTime(nextTime);
+          }}
+          aria-label="Seek video"
+          className="min-w-0 flex-1 accent-white"
+        />
+
+        <span className="shrink-0 text-[11px] tabular-nums sm:text-xs">
+          {formatTime(currentTime)} / {duration ? formatTime(duration) : '--:--'}
+        </span>
+
+        <button
+          type="button"
+          onClick={toggleMute}
+          aria-label={isMuted || volume === 0 ? 'Unmute video' : 'Mute video'}
+          className="shrink-0 rounded p-1.5 transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+        >
+          {isMuted || volume === 0
+            ? <VolumeX className="h-5 w-5" />
+            : <Volume2 className="h-5 w-5" />}
+        </button>
+
+        <input
+          type="range"
+          min={0}
+          max={1}
+          step={0.05}
+          value={isMuted ? 0 : volume}
+          onChange={(event) => handleVolumeChange(Number(event.currentTarget.value))}
+          aria-label="Video volume"
+          className="hidden w-16 accent-white sm:block"
+        />
+
+        <button
+          type="button"
+          onClick={() => void toggleFullscreen()}
+          aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+          className="shrink-0 rounded p-1.5 transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+        >
+          {isFullscreen ? <Minimize className="h-5 w-5" /> : <Maximize className="h-5 w-5" />}
+        </button>
+      </div>
+
+      {error && (
+        <p
+          role="alert"
+          className="absolute left-3 right-3 top-3 rounded bg-black/75 px-3 py-2 text-center text-sm text-white"
+        >
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

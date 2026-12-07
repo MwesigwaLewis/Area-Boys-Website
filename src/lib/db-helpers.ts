@@ -14,6 +14,7 @@ import {
   albumStorage,
   memoryStorage,
   eventStorage,
+  performanceStorage,
   updateStorage,
   updateCategoryStorage,
   activityLogStorage,
@@ -710,6 +711,11 @@ async function enrichAlbum(album: AnyRecord, include: AnyRecord = {}): Promise<a
 
 async function enrichMemory(memory: AnyRecord, include: AnyRecord = {}): Promise<any> {
   const out = viewRecord(memory);
+  if (!include.publisher) {
+    delete out.publishedByUserId;
+    delete out.publishedByName;
+    delete out.publishedByUsername;
+  }
   if (include.mainImage) out.mainImage = await mediaView(memory.mainImageId);
   if (include.members) out.members = [];
   if (include.songs) out.songs = [];
@@ -723,6 +729,16 @@ async function enrichEvent(event: AnyRecord, include: AnyRecord = {}): Promise<a
   if (include.members) out.members = [];
   if (include.memories) out.memories = [];
   if (include.songs) out.songs = [];
+  return out;
+}
+
+async function enrichPerformance(performance: AnyRecord, include: AnyRecord = {}): Promise<any> {
+  const out = viewRecord(performance);
+  if (include.video) out.video = await mediaView(performance.videoId);
+  if (include.event) {
+    const event = performance.eventId ? await eventStorage.findById(performance.eventId) : null;
+    out.event = event && (event.isPublic || include.includePrivateEvents) ? viewRecord(event) : null;
+  }
   return out;
 }
 
@@ -913,6 +929,7 @@ export const db: any = {
   album: makeCollection(() => albumStorage.list(), enrichAlbum, albumStorage, 'album'),
   memory: makeCollection(() => memoryStorage.list(), enrichMemory, memoryStorage, 'memory'),
   event: makeCollection(() => eventStorage.list(), enrichEvent, eventStorage, 'event'),
+  performance: makeCollection(() => performanceStorage.list(), enrichPerformance, performanceStorage, 'performance'),
   update: makeCollection(() => updateStorage.list(), enrichUpdate, updateStorage, 'update'),
   updateCategory: makeCollection(() => updateCategoryStorage.list(), async (item) => viewRecord(item), updateCategoryStorage, 'update-category'),
   guestbookEntry: {

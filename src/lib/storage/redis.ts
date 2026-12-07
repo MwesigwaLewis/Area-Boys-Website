@@ -57,8 +57,9 @@ export interface StorySection { id: string; title: string; description?: string;
 export interface TimelineEntry { id: string; storyId: string; date: string; title: string; description: string; location?: string; isActive: boolean; orderIndex: number; photographId?: string; createdAt: string; updatedAt: string; }
 export interface Song { id: string; title: string; slug: string; description?: string; lyrics?: string; releaseDate?: string; duration?: number; isFeatured: boolean; isPublic: boolean; orderIndex: number; audioFileId?: string; artworkId?: string; albumId?: string; bpm?: number; key?: string; genre?: string; createdAt: string; updatedAt: string; }
 export interface Album { id: string; title: string; slug: string; description?: string; releaseDate?: string; isPublic: boolean; orderIndex: number; artworkId?: string; createdAt: string; updatedAt: string; }
-export interface Memory { id: string; title: string; slug: string; caption?: string; description?: string; date?: string; location?: string; isFeatured: boolean; isPublic: boolean; orderIndex: number; mainImageId?: string; imagePositionX?: number; imagePositionY?: number; createdAt: string; updatedAt: string; }
+export interface Memory { id: string; title: string; slug: string; caption?: string; description?: string; date?: string; location?: string; isFeatured: boolean; isPublic: boolean; orderIndex: number; mainImageId?: string; imagePositionX?: number; imagePositionY?: number; publishedByUserId?: string; publishedByName?: string; publishedByUsername?: string; createdAt: string; updatedAt: string; }
 export interface Event { id: string; title: string; slug: string; description?: string; startDate: string; endDate?: string; startTime?: string; endTime?: string; location?: string; venue?: string; address?: string; status: EventStatus; isFeatured: boolean; isPublic: boolean; orderIndex: number; mainImageId?: string; createdAt: string; updatedAt: string; }
+export interface Performance { id: string; title: string; description?: string | null; date?: string | null; location?: string | null; videoId?: string | null; youtubeUrl?: string | null; eventId?: string | null; isPublic: boolean; orderIndex: number; createdAt: string; updatedAt: string; }
 export interface EventMember { id: string; eventId: string; memberId: string; role?: string; orderIndex: number; createdAt: string; }
 export interface Update { id: string; title: string; slug: string; content: string; excerpt?: string; authorId?: string; publishDate?: string; isFeatured: boolean; isPublic: boolean; orderIndex: number; mainImageId?: string; createdAt: string; updatedAt: string; }
 export interface UpdateCategory { id: string; name: string; slug: string; description?: string; color?: string; isActive: boolean; orderIndex: number; createdAt: string; updatedAt: string; }
@@ -426,6 +427,7 @@ export const songStorage = createGenericStorage<Song>('song', ['slug', 'albumId'
 export const albumStorage = createGenericStorage<Album>('album', ['slug']);
 export const memoryStorage = createGenericStorage<Memory>('memory', ['slug']);
 export const eventStorage = createGenericStorage<Event>('event', ['slug']);
+export const performanceStorage = createGenericStorage<Performance>('performance');
 export const updateStorage = createGenericStorage<Update>('update', ['slug', 'authorId']);
 export const updateCategoryStorage = createGenericStorage<UpdateCategory>('updateCategory', ['slug']);
 export const guestbookStorage = createGenericStorage<GuestbookEntry>('guestbook', ['parentId']);
@@ -437,6 +439,6 @@ export async function clearAllData(): Promise<void> { const keys = await redis.k
 export function getRedisClient() { return redis; }
 export async function initializeDefaultData(): Promise<void> { const settings = await siteSettingsStorage.get(); if (!settings) await siteSettingsStorage.upsert({}); }
 
-const redisStorage = { redis, userStorage, sessionStorage, memberStorage, siteSettingsStorage, heroStorage, featureToggleStorage, mediaStorage, storyStorage, timelineStorage, songStorage, albumStorage, memoryStorage, eventStorage, updateStorage, updateCategoryStorage, guestbookStorage, notificationStorage, activityLogStorage, seoMetadataStorage, createGenericStorage, clearAllData, getRedisClient, initializeDefaultData };
+const redisStorage = { redis, userStorage, sessionStorage, memberStorage, siteSettingsStorage, heroStorage, featureToggleStorage, mediaStorage, storyStorage, timelineStorage, songStorage, albumStorage, memoryStorage, eventStorage, performanceStorage, updateStorage, updateCategoryStorage, guestbookStorage, notificationStorage, activityLogStorage, seoMetadataStorage, createGenericStorage, clearAllData, getRedisClient, initializeDefaultData };
 
 export default redisStorage;

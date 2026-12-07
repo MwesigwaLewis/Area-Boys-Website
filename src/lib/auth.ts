@@ -17,6 +17,30 @@ import { authConfig } from './auth.config';
  */
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
+  callbacks: {
+    ...authConfig.callbacks,
+    async jwt({ token, user, trigger }) {
+      if (user) {
+        token.id = user.id!;
+        token.username = user.username;
+        token.role = user.role;
+        token.isActive = user.isActive;
+        token.mustChangePassword = user.mustChangePassword;
+        token.lastLogin = user.lastLogin;
+      } else if (trigger === 'update' && token.id) {
+        const currentUser = await userStorage.findById(token.id);
+        if (!currentUser) {
+          throw new Error('Cannot refresh session for a missing user');
+        }
+        token.username = currentUser.username;
+        token.role = currentUser.role;
+        token.isActive = currentUser.isActive;
+        token.mustChangePassword = currentUser.mustChangePassword === true;
+        token.lastLogin = currentUser.lastLogin ?? undefined;
+      }
+      return token;
+    },
+  },
   providers: [
     CredentialsProvider({
       name: 'credentials',

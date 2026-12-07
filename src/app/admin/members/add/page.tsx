@@ -8,6 +8,23 @@ import { Card, Button, Input, Label, Textarea, Select, SelectItem, Checkbox, Bad
 import { MediaUploadField } from '@/components/forms';
 import { ArrowLeft, Save, X, User, Camera, AlertCircle } from 'lucide-react';
 
+const TEMP_PASSWORD_CHARACTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function createTemporaryPassword(identity: string) {
+  const identityPrefix = identity
+    .split('@')[0]
+    .replace(/[^a-z0-9]/gi, '')
+    .slice(0, 4) || 'user';
+  const randomValues = new Uint8Array(8);
+  window.crypto.getRandomValues(randomValues);
+  const randomSuffix = Array.from(
+    randomValues,
+    (value) => TEMP_PASSWORD_CHARACTERS[value % TEMP_PASSWORD_CHARACTERS.length]
+  ).join('');
+
+  return `${identityPrefix[0].toUpperCase()}${identityPrefix.slice(1).toLowerCase()}-${randomSuffix.slice(0, 4)}-${randomSuffix.slice(4)}`;
+}
+
 export default function AdminAddMemberPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
@@ -67,7 +84,8 @@ export default function AdminAddMemberPage() {
   };
 
   const generatePassword = () => {
-    const password = Math.random().toString(36).substring(2, 12);
+    const identity = formData.username.trim() || formData.email.trim() || 'user';
+    const password = createTemporaryPassword(identity);
     setFormData((prev) => ({ ...prev, password }));
   };
 
@@ -254,7 +272,6 @@ export default function AdminAddMemberPage() {
                         placeholder="Enter password"
                         required
                       />
-                      <p className="text-ink/45 text-sm">Minimum 8 characters</p>
                     </div>
                   </div>
 
@@ -264,7 +281,7 @@ export default function AdminAddMemberPage() {
                     
                     <div className="grid gap-6 md:grid-cols-2">
                       <div className="space-y-2">
-                        <Label htmlFor="displayName">Display Name *</Label>
+                        <Label htmlFor="displayName">Stage Name *</Label>
                         <Input
                           id="displayName"
                           name="displayName"

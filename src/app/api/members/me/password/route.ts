@@ -8,7 +8,7 @@ import storage from '@/lib/db-helpers';
 
 // Schema for updating password
 const UpdatePasswordSchema = z.object({
-  currentPassword: z.string().min(1, { message: 'Current password is required' }),
+  currentPassword: z.string().optional(),
   newPassword: z.string().min(8, { message: 'New password must be at least 8 characters' }),
 });
 
@@ -26,6 +26,9 @@ export async function PUT(request: NextRequest) {
 
     const body = await request.json();
     const { currentPassword, newPassword } = UpdatePasswordSchema.parse(body);
+
+    const isFirstPasswordChange =
+      session.user.role === 'MEMBER' && session.user.mustChangePassword;
 
     if (currentPassword === newPassword) {
       return NextResponse.json(
@@ -46,17 +49,35 @@ export async function PUT(request: NextRequest) {
       );
     }
 
-    // Verify current password
-    const isCurrentPasswordValid = await bcrypt.compare(
-      currentPassword,
-      user.passwordHash
-    );
-
-    if (!isCurrentPasswordValid) {
+    if (
+      isFirstPasswordChange &&
+      await bcrypt.compare(newPassword, user.passwordHash)
+    ) {
       return NextResponse.json(
-        { success: false, error: 'Current password is incorrect' },
+        { success: false, error: 'New password must be different from the current password' },
         { status: 400 }
       );
+    }
+
+    if (!isFirstPasswordChange) {
+      if (!currentPassword) {
+        return NextResponse.json(
+          { success: false, error: 'Current password is required' },
+          { status: 400 }
+        );
+      }
+
+      const isCurrentPasswordValid = await bcrypt.compare(
+        currentPassword,
+        user.passwordHash
+      );
+
+      if (!isCurrentPasswordValid) {
+        return NextResponse.json(
+          { success: false, error: 'Current password is incorrect' },
+          { status: 400 }
+        );
+      }
     }
 
     // Hash new password

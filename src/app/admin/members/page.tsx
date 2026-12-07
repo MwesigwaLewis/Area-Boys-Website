@@ -32,6 +32,7 @@ export default function AdminMembersPage() {
     email?: string | null;
     canUploadMemories: boolean;
   }>>([]);
+  const [isDeletingUnlinkedAccounts, setIsDeletingUnlinkedAccounts] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -83,6 +84,29 @@ export default function AdminMembersPage() {
       )));
     } catch (error) {
       alert(error instanceof Error ? error.message : 'Failed to update memory upload permission');
+    }
+  };
+
+  const handleDeleteUnlinkedAccounts = async () => {
+    if (unlinkedAccounts.length === 0) return;
+    const confirmed = confirm(
+      `Permanently delete all ${unlinkedAccounts.length} unlinked member login accounts? This cannot be undone. Stored content is not deleted, and existing login sessions may remain valid until they expire.`
+    );
+    if (!confirmed) return;
+
+    setIsDeletingUnlinkedAccounts(true);
+    try {
+      const response = await fetch('/api/members/unlinked', { method: 'DELETE' });
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || 'Failed to delete unlinked member accounts');
+      }
+      alert(`Deleted ${result.data.deletedCount} unlinked account(s).`);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Failed to delete unlinked member accounts');
+    } finally {
+      await fetchMembers();
+      setIsDeletingUnlinkedAccounts(false);
     }
   };
 
@@ -215,9 +239,20 @@ export default function AdminMembersPage() {
 
           {unlinkedAccounts.length > 0 && (
             <section aria-labelledby="unlinked-accounts-heading" className="mb-8">
-              <h2 id="unlinked-accounts-heading" className="mb-2 text-xl font-semibold text-ink">
-                Unlinked member accounts
-              </h2>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
+                <h2 id="unlinked-accounts-heading" className="text-xl font-semibold text-ink">
+                  Unlinked member accounts
+                </h2>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleDeleteUnlinkedAccounts}
+                  disabled={isDeletingUnlinkedAccounts}
+                >
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  {isDeletingUnlinkedAccounts ? 'Deleting...' : `Delete all (${unlinkedAccounts.length})`}
+                </Button>
+              </div>
               <p className="mb-4 text-sm text-ink/55">
                 These accounts do not have a public member profile. Their memory upload permission can still be managed here.
               </p>

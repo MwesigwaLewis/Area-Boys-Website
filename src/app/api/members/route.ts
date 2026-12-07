@@ -11,7 +11,10 @@ import { getFeatureNotFoundResponse } from '@/lib/public-api';
 // Schema for creating a member
 const CreateMemberSchema = z.object({
   username: z.string().min(3).max(30),
-  email: z.string().email().optional(),
+  email: z.preprocess(
+    (value) => value === '' ? undefined : value,
+    z.string().email().optional()
+  ),
   password: z.string().min(8),
   displayName: z.string().min(1),
   slug: z.string().min(1),
@@ -226,21 +229,33 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    const memberProfile = await storage.memberProfile.create({
-      data: {
-        userId: user.id,
-        displayName: validatedData.displayName,
-        slug: validatedData.slug,
-        instrument: validatedData.instrument,
-        role: validatedData.role,
-        currentSchool: validatedData.currentSchool,
-        biography: validatedData.biography,
-        personalDesc: validatedData.personalDesc,
-        isPublic: validatedData.isPublic,
-        status: validatedData.status,
-        profilePhotoId: validatedData.profilePhotoId,
-      },
-    });
+    let memberProfile;
+    try {
+      memberProfile = await storage.memberProfile.create({
+        data: {
+          userId: user.id,
+          displayName: validatedData.displayName,
+          slug: validatedData.slug,
+          instrument: validatedData.instrument,
+          role: validatedData.role,
+          currentSchool: validatedData.currentSchool,
+          biography: validatedData.biography,
+          personalDesc: validatedData.personalDesc,
+          isPublic: validatedData.isPublic,
+          status: validatedData.status,
+          profilePhotoId: validatedData.profilePhotoId,
+        },
+      });
+    } catch (error) {
+      try {
+        const partialProfile = await memberStorage.findByUserId(user.id);
+        if (partialProfile) await memberStorage.delete(partialProfile.id);
+        await userStorage.delete(user.id);
+      } catch (rollbackError) {
+        console.error('Failed to remove member account after profile creation failed:', rollbackError);
+      }
+      throw error;
+    }
 
     const member = {
       id: user.id,

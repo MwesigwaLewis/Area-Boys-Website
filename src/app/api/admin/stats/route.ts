@@ -39,7 +39,12 @@ export async function GET() {
       siteSettings,
     ] = await Promise.all([
       storage.memberProfile.count(),
-      storage.memberProfile.count({ where: { status: 'ACTIVE' } }),
+      storage.memberProfile.findMany({
+        where: { status: 'ACTIVE' },
+        include: { user: { select: { lastLogin: true } } },
+      }).then((members: Array<{ user?: { lastLogin?: string | null } | null }>) =>
+        members.filter((member) => member.user?.lastLogin).length
+      ),
       storage.memberProfile.count({
         where: {
           createdAt: { gte: startOfMonth },

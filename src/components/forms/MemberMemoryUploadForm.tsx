@@ -155,7 +155,7 @@ export function MemberMemoryUploadForm() {
               mediaType={selectedMedia?.mediaType}
               accept="image/*,video/mp4,video/webm"
               kind="media"
-              helpText="Choose a photo or video you have permission to share. It will be visible on the public site."
+              helpText="Whatever you share will be visible on the public site."
               onChange={(id, url, mediaType) => {
                 setSelectedMedia(id && url ? { id, url, mediaType: mediaType || 'IMAGE' } : null);
                 setImagePositionX(50);

@@ -191,7 +191,7 @@ export default function MemberProfilePage() {
 
                 <div className="grid gap-5 md:grid-cols-2">
                   <div className="space-y-2">
-                    <Label htmlFor="displayName">Display name</Label>
+                    <Label htmlFor="displayName">Stage name</Label>
                     <Input
                       id="displayName"
                       name="displayName"

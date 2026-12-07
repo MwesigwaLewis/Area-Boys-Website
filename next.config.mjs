@@ -5,6 +5,10 @@ const projectRoot = dirname(fileURLToPath(import.meta.url));
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  experimental: {
+    // Let 10 MB member files fit with multipart form overhead; the API keeps the file cap.
+    middlewareClientMaxBodySize: '12mb',
+  },
   outputFileTracingRoot: projectRoot,
   images: {
     remotePatterns: [

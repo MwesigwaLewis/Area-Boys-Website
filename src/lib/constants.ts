@@ -126,8 +126,9 @@ export const DEFAULT_NAVIGATION_ITEMS = [
   { label: 'Music', path: '/music', orderIndex: 4 },
   { label: 'Memories', path: '/memories', orderIndex: 5 },
   { label: 'Events', path: '/events', orderIndex: 6 },
-  { label: 'Updates', path: '/updates', orderIndex: 7 },
-  { label: 'Contact', path: '/contact', orderIndex: 8 },
+  { label: 'Performances', path: '/performances', orderIndex: 7 },
+  { label: 'Updates', path: '/updates', orderIndex: 8 },
+  { label: 'Contact', path: '/contact', orderIndex: 9 },
 ];
 
 // Social Platforms

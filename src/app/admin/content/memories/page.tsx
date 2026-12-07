@@ -278,6 +278,12 @@ export default function AdminMemoriesPage() {
                         </span>
                       )}
                     </div>
+                    <p className="mt-2 text-xs text-ink/50">
+                      Published by{' '}
+                      {memory.publishedByName
+                        ? `${memory.publishedByName}${memory.publishedByUsername ? ` (@${memory.publishedByUsername})` : ''}`
+                        : 'Not recorded'}
+                    </p>
                     <div className="flex gap-2 mt-4">
                       <Button variant="glass" size="sm" asChild className="flex-1">
                         <Link href={`/admin/content/memories/edit/${memory.id}`}>

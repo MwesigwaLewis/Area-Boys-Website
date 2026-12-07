@@ -107,6 +107,13 @@ export default function MemberMediaPage() {
           <p className="mt-2 text-sm text-ink/55">
             Browse photos, videos, and audio shared on the site.
           </p>
+          <p className="mt-1 text-sm text-ink/55">
+            Guys kindly note.
+          </p>
+          <p className="mt-1 text-sm text-ink/55">
+          Everything ever uploaded to the website is stored here, including media that is hidden from the main public site.
+          </p>
+
         </header>
 
         <Card className="mb-6 p-4 md:p-5">

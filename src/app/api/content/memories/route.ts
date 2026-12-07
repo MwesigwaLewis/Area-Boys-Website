@@ -19,12 +19,14 @@ export async function GET(request: NextRequest) {
     
     const isPublic = searchParams.get('public') !== 'false';
     const isFeatured = searchParams.get('featured') === 'true';
-    const limit = parseInt(searchParams.get('limit') || '100');
+    const limitParam = searchParams.get('limit') || '100';
+    const limit = limitParam === 'all' ? undefined : parseInt(limitParam);
+    const isAdminUser = session?.user?.role === 'ADMIN';
     
     const where: any = {};
     
     // If not admin, only return public memories
-    if (!session?.user || session.user.role !== 'ADMIN') {
+    if (!isAdminUser) {
       where.isPublic = true;
     } else if (isPublic) {
       where.isPublic = true;
@@ -41,14 +43,24 @@ export async function GET(request: NextRequest) {
         members: true,
         songs: true,
         events: true,
+        publisher: isAdminUser,
       },
       orderBy: [{ isFeatured: 'desc' }, { orderIndex: 'asc' }, { date: 'desc' }],
       take: limit,
     });
+    const responseMemories = isAdminUser
+      ? memories
+      : memories.map((memory: any) => {
+          const publicMemory = { ...memory };
+          delete publicMemory.publishedByUserId;
+          delete publicMemory.publishedByName;
+          delete publicMemory.publishedByUsername;
+          return publicMemory;
+        });
 
     return NextResponse.json({
       success: true,
-      data: memories,
+      data: responseMemories,
     });
   } catch (error) {
     console.error('Error fetching memories:', error);
@@ -116,6 +128,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const publisherMember = await memberStorage.findByUserId(session.user.id);
     // Parse date if provided
     let dateValue: Date | undefined;
     if (validatedData.date) {
@@ -128,6 +141,9 @@ export async function POST(request: NextRequest) {
     const memory = await storage.memory.create({
       data: {
         ...validatedData,
+        publishedByUserId: session.user.id,
+        publishedByName: publisherMember?.displayName || session.user.username,
+        publishedByUsername: session.user.username,
         isPublic: isAdminUser ? validatedData.isPublic : true,
         isFeatured: isAdminUser ? validatedData.isFeatured : false,
         date: dateValue,
@@ -142,12 +158,19 @@ export async function POST(request: NextRequest) {
         mainImage: true,
         members: true,
         songs: true,
+        publisher: isAdminUser,
       },
     });
+    const responseMemory = { ...memory };
+    if (!isAdminUser) {
+      delete responseMemory.publishedByUserId;
+      delete responseMemory.publishedByName;
+      delete responseMemory.publishedByUsername;
+    }
 
     return NextResponse.json({
       success: true,
-      data: memory,
+      data: responseMemory,
       message: 'Memory created successfully',
     });
   } catch (error) {

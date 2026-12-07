@@ -6,6 +6,7 @@ import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { Card, Button, LoadingScreen } from '@/components/ui';
 import { formatFileSize, getInitials } from '@/lib/utils';
+import { MEDIA_CONFIG } from '@/lib/constants';
 import { Upload, Camera, Trash2, X, AlertCircle, User, Image as ImageIcon } from 'lucide-react';
 
 export default function MemberPhotosPage() {
@@ -50,43 +51,58 @@ export default function MemberPhotosPage() {
     setSuccess(null);
     setIsUploading(true);
 
+    let uploadedCount = 0;
+    const uploadErrors: string[] = [];
     try {
       for (const file of Array.from(files)) {
-        // Validate file
-        if (file.size > 10 * 1024 * 1024) {
-          setError(`File ${file.name} is too large. Max 10MB`);
+        if (file.size > MEDIA_CONFIG.maxFileSize) {
+          uploadErrors.push(`${file.name}: member uploads are limited to 10 MB per file.`);
           continue;
         }
 
         if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
-          setError(`File ${file.name} is not a valid image type`);
+          uploadErrors.push(`${file.name}: use a JPEG, PNG, WebP, or GIF image.`);
           continue;
         }
 
-        const formData = new FormData();
-        formData.append('file', file);
-        formData.append('relatedTo', 'MemberProfile');
-        formData.append('relatedId', member?.id || '');
-        formData.append('altText', `Photo of ${member?.displayName || session?.user?.username}`);
-        formData.append('isPublic', member?.isPublic?.toString() || 'true');
+        try {
+          const formData = new FormData();
+          formData.append('file', file);
+          formData.append('relatedTo', 'MemberProfile');
+          formData.append('relatedId', member?.id || '');
+          formData.append('altText', `Photo of ${member?.displayName || session?.user?.username}`);
+          formData.append('isPublic', member?.isPublic?.toString() || 'true');
 
-        const response = await fetch('/api/media', {
-          method: 'POST',
-          body: formData,
-        });
-
-        if (!response.ok) {
-          const data = await response.json();
-          throw new Error(data.error || 'Failed to upload photo');
+          const response = await fetch('/api/media', {
+            method: 'POST',
+            body: formData,
+          });
+          const data = await response.json().catch(() => null);
+          if (!response.ok || !data.success) {
+            throw new Error(data?.error || `The upload request failed (${response.status}). Please retry with a smaller file.`);
+          }
+          uploadedCount += 1;
+        } catch (uploadError) {
+          const message = uploadError instanceof TypeError && /fetch/i.test(uploadError.message)
+            ? 'Could not reach the upload service. Check your connection and retry.'
+            : uploadError instanceof Error
+              ? uploadError.message
+              : 'Upload failed for an unknown reason.';
+          uploadErrors.push(
+            `${file.name}: ${message}`
+          );
         }
-
-        // Refresh member data
-        await fetchMemberData();
       }
-      
-      setSuccess(`${files.length} photo(s) uploaded successfully!`);
+
+      if (uploadedCount > 0) {
+        await fetchMemberData();
+        setSuccess(`${uploadedCount} photo(s) uploaded successfully.`);
+      }
+      if (uploadErrors.length > 0) {
+        setError(uploadErrors.join(' '));
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'An error occurred during upload');
+      setError(err instanceof Error ? err.message : 'Upload failed for an unknown reason. Please retry.');
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) {

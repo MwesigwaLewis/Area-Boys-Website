@@ -3,10 +3,11 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Button, Card, LoadingScreen } from '@/components/ui';
+import { Button, Card, LoadingScreen, MediaPreview, YouTubePlayer } from '@/components/ui';
 import { cn, formatDate } from '@/lib/utils';
 import { ArrowLeft, Calendar, Clock, MapPin, Music } from 'lucide-react';
 import { getPublicSiteConfig } from '@/lib/public-site-config';
+import { getYouTubeVideoId } from '@/lib/youtube';
 
 // Loading fallback
 function Loading() {
@@ -47,6 +48,19 @@ async function EventPageContent({ slug }: { slug: string }) {
   if (!event || !event.isPublic) {
     return notFound();
   }
+
+  const performances = await db.performance.findMany({
+    publicCache: true,
+    where: { eventId: event.id, isPublic: true },
+    include: { video: true },
+    orderBy: [{ date: 'desc' }, { orderIndex: 'asc' }],
+  });
+  const performancesWithPlayableMedia = performances
+    .map((performance: any) => ({
+      ...performance,
+      youtubeVideoId: getYouTubeVideoId(performance.youtubeUrl),
+    }))
+    .filter((performance: any) => performance.video?.url || performance.youtubeVideoId);
 
   return (
     <div>
@@ -122,6 +136,43 @@ async function EventPageContent({ slug }: { slug: string }) {
           </div>
         </div>
       </section>
+
+      {performancesWithPlayableMedia.length > 0 && (
+        <section className="section bg-paper-light">
+          <div className="container mx-auto px-4">
+            <h2 className="mb-8 text-3xl text-ink">Performances from this event</h2>
+            <div className="grid gap-8 md:grid-cols-2">
+              {performancesWithPlayableMedia.map((performance: any) => (
+                <Card key={performance.id} className="overflow-hidden">
+                  <div className="aspect-video bg-ink">
+                    {performance.video?.url ? (
+                      <MediaPreview
+                        media={performance.video}
+                        alt={performance.title}
+                        controls
+                        preload="metadata"
+                      />
+                    ) : (
+                      <YouTubePlayer videoId={performance.youtubeVideoId} title={performance.title} />
+                    )}
+                  </div>
+                  <div className="p-5">
+                    <h3 className="font-display text-xl text-ink">{performance.title}</h3>
+                    {performance.date && (
+                      <p className="mt-2 text-sm text-ink/55">{formatDate(performance.date)}</p>
+                    )}
+                    {performance.description && (
+                      <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-ink/70">
+                        {performance.description}
+                      </p>
+                    )}
+                  </div>
+                </Card>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Members */}
       {featureFlags.band && featureFlags.member_profiles && event.members && event.members.length > 0 && (

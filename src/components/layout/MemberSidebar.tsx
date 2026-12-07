@@ -2,12 +2,13 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { signOut, useSession } from 'next-auth/react';
 import { cn } from '@/lib/utils';
 import {
   ExternalLink,
-  Camera,
+  BookOpen,
   Image as ImageIcon,
   LayoutDashboard,
   Library,
@@ -21,7 +22,7 @@ import {
 const NAV_ITEMS = [
   { href: '/member/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/member/profile', label: 'Edit Profile', icon: User },
-  { href: '/member/memories/upload', label: 'Upload a Memory', icon: Camera },
+  { href: '/member/memories', label: 'Published Memories', icon: BookOpen },
   { href: '/member/photos', label: 'Manage Photos', icon: ImageIcon },
   { href: '/member/media', label: 'Media Library', icon: Library },
   { href: '/member/settings', label: 'Account Settings', icon: Settings },
@@ -45,9 +46,14 @@ export function MemberSidebar() {
     <div className="flex h-full flex-col">
       <div className="border-b-2 border-ink p-5">
         <Link href="/member/dashboard" className="flex items-center gap-3">
-          <div className="stamp flex h-10 w-10 shrink-0 items-center justify-center rounded-none text-xs text-stamp">
-            AB
-          </div>
+          <Image
+            src="/logo.png"
+            alt="The Area Boys"
+            width={1080}
+            height={589}
+            priority
+            className="h-10 w-[72px] shrink-0 object-contain"
+          />
           <div className="min-w-0 leading-tight">
             <p className="font-display text-sm uppercase tracking-wide text-ink">The Register</p>
             <p className="hand -mt-1 text-base text-ballpoint">member desk</p>
@@ -114,9 +120,14 @@ export function MemberSidebar() {
     <>
       <div className="sticky top-0 z-40 flex h-14 items-center justify-between border-b-2 border-ink bg-paper-light px-4 lg:hidden">
         <Link href="/member/dashboard" className="flex items-center gap-2">
-          <div className="stamp flex h-8 w-8 items-center justify-center rounded-none text-[0.6rem] text-stamp">
-            AB
-          </div>
+          <Image
+            src="/logo.png"
+            alt="The Area Boys"
+            width={1080}
+            height={589}
+            priority
+            className="h-8 w-12 shrink-0 object-contain"
+          />
           <span className="font-display text-sm uppercase text-ink">Member desk</span>
         </Link>
         <button

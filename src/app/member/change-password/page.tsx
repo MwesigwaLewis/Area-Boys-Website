@@ -1,19 +1,20 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { signOut, useSession } from 'next-auth/react';
+import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, KeyRound } from 'lucide-react';
 import { Button, Card, Label, LoadingScreen, PasswordInput } from '@/components/ui';
 
 export default function ChangePasswordPage() {
-  const { data: session, status } = useSession();
+  const { data: session, status, update } = useSession();
   const router = useRouter();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const isFirstPasswordChange = session?.user?.mustChangePassword === true;
 
   useEffect(() => {
     if (status === 'unauthenticated') {
@@ -35,7 +36,7 @@ export default function ChangePasswordPage() {
       setError('The new passwords do not match.');
       return;
     }
-    if (newPassword === currentPassword) {
+    if (!isFirstPasswordChange && newPassword === currentPassword) {
       setError('Choose a password different from your temporary password.');
       return;
     }
@@ -45,14 +46,21 @@ export default function ChangePasswordPage() {
       const response = await fetch('/api/members/me/password', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ currentPassword, newPassword }),
+        body: JSON.stringify({
+          ...(isFirstPasswordChange ? {} : { currentPassword }),
+          newPassword,
+        }),
       });
       const result = await response.json();
       if (!response.ok) {
         throw new Error(result.error || 'Failed to update your password.');
       }
 
-      await signOut({ redirectTo: '/member/login?passwordChanged=1' });
+      const updatedSession = await update();
+      if (!updatedSession || updatedSession.user.mustChangePassword) {
+        throw new Error('Password changed, but your session could not be refreshed. Please reload this page.');
+      }
+      router.replace('/member/dashboard');
     } catch (submitError) {
       setError(
         submitError instanceof Error
@@ -89,14 +97,23 @@ export default function ChangePasswordPage() {
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <div className="space-y-2">
-            <Label htmlFor="currentPassword">Current or temporary password</Label>
-            <PasswordInput
-              id="currentPassword"
-              value={currentPassword}
-              onChange={(event) => setCurrentPassword(event.target.value)}
-              autoComplete="current-password"
-              required
-            />
+            {isFirstPasswordChange && (
+              <p className="text-sm text-ink/55">
+                You&apos;ve signed in with your temporary password. Choose a new password to continue.
+              </p>
+            )}
+            {!isFirstPasswordChange && (
+              <>
+                <Label htmlFor="currentPassword">Current password</Label>
+                <PasswordInput
+                  id="currentPassword"
+                  value={currentPassword}
+                  onChange={(event) => setCurrentPassword(event.target.value)}
+                  autoComplete="current-password"
+                  required
+                />
+              </>
+            )}
           </div>
           <div className="space-y-2">
             <Label htmlFor="newPassword">New password</Label>
@@ -123,7 +140,7 @@ export default function ChangePasswordPage() {
             />
           </div>
           <p className="text-sm text-ink/55">
-            After saving, you&apos;ll sign in again with your new password.
+            After saving, you&apos;ll continue to your member dashboard.
           </p>
           <Button type="submit" className="w-full" disabled={isSaving}>
             {isSaving ? 'Updating password...' : 'Save new password'}

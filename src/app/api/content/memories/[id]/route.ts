@@ -53,9 +53,16 @@ export async function GET(
       );
     }
 
+    const responseMemory = { ...memory };
+    if (session?.user?.role !== 'ADMIN') {
+      delete responseMemory.publishedByUserId;
+      delete responseMemory.publishedByName;
+      delete responseMemory.publishedByUsername;
+    }
+
     return NextResponse.json({
       success: true,
-      data: memory,
+      data: responseMemory,
     });
   } catch (error) {
     console.error('Error fetching memory:', error);

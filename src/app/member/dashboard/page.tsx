@@ -7,7 +7,7 @@ import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { Card, Button, LoadingScreen } from '@/components/ui';
 import { formatDate, getInitials } from '@/lib/utils';
-import { Camera, Eye, Image as ImageIcon, Settings, User, ChevronRight } from 'lucide-react';
+import { BookOpen, ChevronRight, Eye, Image as ImageIcon, Settings, User } from 'lucide-react';
 
 function StatCard({ icon: Icon, title, value, description, href }: {
   icon: React.ElementType;
@@ -158,7 +158,7 @@ export default function MemberDashboardPage() {
               <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink/60">
                 {member?.instrument && <span>{member.instrument}</span>}
                 {member?.currentSchool && <span>{member.currentSchool}</span>}
-                {member?.createdAt && <span>Member since {formatDate(member.createdAt)}</span>}
+                {member?.createdAt && <span>Profile created {formatDate(member.createdAt)}</span>}
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -218,14 +218,12 @@ export default function MemberDashboardPage() {
               href="/member/photos"
               description="Upload and organize your gallery"
             />
-            {member?.user?.canUploadMemories !== false && (
-              <QuickActionCard
-                icon={Camera}
-                title="Upload a memory"
-                href="/member/memories/upload"
-                description="Share a photo from the band's history"
-              />
-            )}
+            <QuickActionCard
+              icon={BookOpen}
+              title="Published memories"
+              href="/member/memories"
+              description="Browse memories from the band's history"
+            />
             <QuickActionCard
               icon={Settings}
               title="Account settings"
