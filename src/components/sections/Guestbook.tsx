@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Card, Button, Input, Textarea, Label } from '@/components/ui';
-import { cn, formatRelativeDate } from '@/lib/utils';
+import { formatRelativeDate } from '@/lib/utils';
 import { User, Clock, Send } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 
@@ -20,13 +20,11 @@ interface GuestbookEntry {
 interface GuestbookProps {
   entries: GuestbookEntry[];
   allowSubmissions?: boolean;
-  requireApproval?: boolean;
 }
 
 export default function Guestbook({
   entries: initialEntries = [],
   allowSubmissions = true,
-  requireApproval = false,
 }: GuestbookProps) {
   const { data: session } = useSession();
   const [entries, setEntries] = useState<GuestbookEntry[]>(initialEntries);
@@ -35,23 +33,17 @@ export default function Guestbook({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  // When logged in, the name/email fields are disabled and shown from the
-  // session — but they still need real values in state, otherwise the
-  // required-field check below always fails and logged-in users could never
-  // submit anything.
+  // Keep the displayed name aligned with the signed-in account; email stays optional.
   useEffect(() => {
     if (session?.user) {
       setNewEntry((prev) => ({
         ...prev,
         name: session.user.username,
-        email: session.user.email || '',
       }));
     }
   }, [session]);
 
-  const displayEntries = requireApproval
-    ? entries.filter((e) => e.isApproved && e.isPublic)
-    : entries.filter((e) => e.isPublic);
+  const displayEntries = entries.filter((entry) => entry.isApproved && entry.isPublic);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -82,7 +74,7 @@ export default function Guestbook({
       // unwrap it before adding to local state, or the new row renders blank.
       setEntries([result.data, ...entries]);
       setNewEntry((prev) => ({ ...prev, message: '' }));
-      setSuccess(result.message || (requireApproval ? 'Your message is pending approval and will appear soon.' : 'Your message has been submitted!'));
+      setSuccess(result.message || 'Your message is now live in the guestbook.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to submit your message. Please try again.');
     } finally {
@@ -145,7 +137,7 @@ export default function Guestbook({
                     value={newEntry.email}
                     onChange={(e) => setNewEntry({ ...newEntry, email: e.target.value })}
                     placeholder="your@email.com"
-                    disabled={isSubmitting || !!session}
+                    disabled={isSubmitting}
                   />
                 </div>
               </div>

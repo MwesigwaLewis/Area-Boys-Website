@@ -1,14 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { z } from 'zod';
-import { SUCCESS_MESSAGES } from '@/lib/constants';
 import storage from '@/lib/db-helpers';
 import { isPublicFeatureEnabled } from '@/lib/public-site-config';
 
 // Schema for guestbook entry
 const GuestbookEntrySchema = z.object({
   name: z.string().min(1, { message: 'Name is required' }).max(100),
-  email: z.string().email().optional(),
+  email: z.union([z.string().trim().email(), z.literal('')]).optional().transform((email) => email || undefined),
   message: z.string().min(1, { message: 'Message is required' }).max(2000),
 });
 
@@ -84,9 +83,9 @@ export async function POST(request: NextRequest) {
     const entry = await storage.guestbookEntry.create({
       data: {
         name: isAdmin || isMember ? session.user.username : validatedData.name,
-        email: isAdmin || isMember ? session.user.email : validatedData.email,
+        email: validatedData.email,
         message: validatedData.message,
-        isApproved: isAdmin, // Auto-approve if admin
+        isApproved: true,
         isPublic: true,
       },
     });
@@ -94,7 +93,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       data: entry,
-      message: isAdmin ? SUCCESS_MESSAGES.MEDIA.UPLOADED : 'Your message is pending approval',
+      message: 'Your message is now live in the guestbook.',
     });
   } catch (error) {
     console.error('Error creating guestbook entry:', error);

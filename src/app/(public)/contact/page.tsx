@@ -103,16 +103,9 @@ async function ContactPageContent() {
       </section>
 
       {featureFlags.band_booking && (
-        <section className="pb-16 ruled-page">
+        <section className="pb-8 pt-4 ruled-page">
           <div className="container mx-auto px-4 hole-margin">
-            <div className="mx-auto max-w-3xl border-y-2 border-ink/20 py-8">
-              <p className="hand text-ballpoint text-xl mb-1">live music for your occasion</p>
-              <h2 className="text-3xl md:text-4xl text-ink">Book The Area Boys</h2>
-              <p className="mt-3 max-w-2xl text-ink/60">
-                Planning an event and want the band to perform? Send us the details and we&apos;ll follow up about availability.
-              </p>
-              <PerformanceBookingForm />
-            </div>
+            <PerformanceBookingForm />
           </div>
         </section>
       )}
@@ -137,7 +130,6 @@ async function ContactPageContent() {
           })),
         }))}
         allowSubmissions={true}
-        requireApproval={true}
       />}
     </div>
   );
