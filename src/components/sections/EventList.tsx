@@ -41,7 +41,11 @@ export default function EventList({
   const [activeTab, setActiveTab] = useState<'upcoming' | 'past'>('upcoming');
 
   const upcomingEvents = events.filter((e) => e.status === 'UPCOMING');
-  const pastEvents = showPast ? events.filter((e) => e.status === 'PAST') : [];
+  const pastEvents = showPast
+    ? events
+      .filter((e) => e.status === 'PAST')
+      .sort((a, b) => new Date(String(b.startDate)).getTime() - new Date(String(a.startDate)).getTime())
+    : [];
   const visibleEvents = activeTab === 'upcoming' ? upcomingEvents : pastEvents;
 
   if (upcomingEvents.length === 0 && pastEvents.length === 0) {
