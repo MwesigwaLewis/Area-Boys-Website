@@ -202,7 +202,8 @@ export default function MemberSettingsPage() {
                   maxLength={254}
                   disabled={isEmailLoading || isEmailSaving}
                 />
-                <p className="text-xs text-ink/45">Leave blank to remove your email address.</p>
+                <p className="text-xs text-ink/45">Adding your email adds you to the mailing list for performance requests.</p>
+                <p className="text-xs text-ink/45">But it's still okay to not add it. Your call.</p>
               </div>
               {emailError && <p role="alert" className="text-sm text-stamp">{emailError}</p>}
               {emailSuccess && <p role="status" className="text-sm text-uniform">{emailSuccess}</p>}

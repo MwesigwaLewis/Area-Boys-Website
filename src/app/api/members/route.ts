@@ -7,6 +7,7 @@ import { ERROR_MESSAGES, SUCCESS_MESSAGES } from '@/lib/constants';
 import storage from '@/lib/db-helpers';
 import { getPublicSiteConfig } from '@/lib/public-site-config';
 import { getFeatureNotFoundResponse } from '@/lib/public-api';
+import { MEMBER_PRESENCE_ACTIVE_WINDOW_MS } from '@/lib/member-presence';
 
 // Schema for creating a member
 const CreateMemberSchema = z.object({
@@ -78,13 +79,18 @@ export async function GET() {
       userStorage.list(),
     ]);
 
+    const now = Date.now();
+    const activeSince = now - MEMBER_PRESENCE_ACTIVE_WINDOW_MS;
     const activeMemberUserIds = new Set(
       (await Promise.all(
         users
           .filter((user) => user.role === 'MEMBER')
           .map(async (user) => {
             const sessions = await sessionStorage.listByUserId(user.id);
-            return sessions.some((memberSession) => Date.parse(memberSession.expires) > Date.now())
+            return sessions.some((memberSession) =>
+              Date.parse(memberSession.expires) > now &&
+              Date.parse(memberSession.lastSeen || '') >= activeSince
+            )
               ? user.id
               : null;
           })

@@ -33,6 +33,7 @@ export interface Session {
   sessionToken: string;
   userId: string;
   expires: string;
+  lastSeen?: string;
   createdAt: string;
 }
 
@@ -229,7 +230,7 @@ export const userStorage = {
 
 // Tracks NextAuth JWT sessions for admin presence; these records do not authenticate requests.
 export const sessionStorage = {
-  async create(data: Omit<Session, 'id' | 'createdAt'>): Promise<Session> { const id = generateId(); const session: Session = { ...data, id, createdAt: now() }; const ttl = Math.max(1, Math.ceil((Date.parse(data.expires) - Date.now()) / 1000)); await redis.set(KEYS.session(id), session); await redis.set(KEYS.sessionByToken(data.sessionToken), id); await redis.sadd(KEYS.userSessions(data.userId), id); await redis.expire(KEYS.session(id), ttl); await redis.expire(KEYS.sessionByToken(data.sessionToken), ttl); return session; },
+  async create(data: Omit<Session, 'id' | 'createdAt'>): Promise<Session> { const id = generateId(); const session: Session = { ...data, id, lastSeen: now(), createdAt: now() }; const ttl = Math.max(1, Math.ceil((Date.parse(data.expires) - Date.now()) / 1000)); await redis.set(KEYS.session(id), session); await redis.set(KEYS.sessionByToken(data.sessionToken), id); await redis.sadd(KEYS.userSessions(data.userId), id); await redis.expire(KEYS.session(id), ttl); await redis.expire(KEYS.sessionByToken(data.sessionToken), ttl); return session; },
   async findById(id: string): Promise<Session | null> { return (await redis.get<Session>(KEYS.session(id))) || null; },
   async findByToken(token: string): Promise<Session | null> { const id = await redis.get<string>(KEYS.sessionByToken(token)); if (!id) return null; return this.findById(id as string); },
   async trackJwtSession(sessionToken: string, userId: string, expires: string): Promise<void> {
@@ -241,9 +242,13 @@ export const sessionStorage = {
     if (existing.userId !== userId) throw new Error('Session tracking user did not match its stored session');
 
     const expiresAt = Date.parse(existing.expires);
-    if (Number.isFinite(expiresAt) && expiresAt - Date.now() > 24 * 60 * 60 * 1000) return;
+    const updated = { ...existing, lastSeen: now() };
+    if (Number.isFinite(expiresAt) && expiresAt - Date.now() > 24 * 60 * 60 * 1000) {
+      await redis.set(KEYS.session(existing.id), updated);
+      return;
+    }
 
-    const updated = { ...existing, expires };
+    updated.expires = expires;
     const ttl = Math.max(1, Math.ceil((Date.parse(expires) - Date.now()) / 1000));
     await redis.set(KEYS.session(existing.id), updated);
     await redis.expire(KEYS.session(existing.id), ttl);
