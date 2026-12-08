@@ -278,12 +278,12 @@ export function VideoPlayer({
             min={0}
             max={1}
             step={0.05}
-            value={isMuted ? 0 : volume}
+            value={volume}
             onChange={(event) => handleVolumeChange(Number(event.currentTarget.value))}
             aria-label="Video volume"
             className={cn(
-              'hidden w-16 accent-white sm:block',
-              controlsOnHover && 'w-10 shrink-0'
+              'video-volume-slider hidden sm:block',
+              controlsOnHover && 'video-volume-slider-compact'
             )}
           />
 

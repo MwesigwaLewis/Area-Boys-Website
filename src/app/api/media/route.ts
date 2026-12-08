@@ -154,7 +154,7 @@ export async function POST(request: NextRequest) {
     // Validate file size
     if (session.user.role !== 'ADMIN' && file.size > MEDIA_CONFIG.maxFileSize) {
       return NextResponse.json(
-        { success: false, error: 'Member uploads are limited to 10 MB per file. Choose a smaller file and try again.' },
+        { success: false, error: 'You have a 10MB upper limit per upload. Choose a smaller file and try again.' },
         { status: 400 }
       );
     }
