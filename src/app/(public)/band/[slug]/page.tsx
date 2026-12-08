@@ -4,7 +4,7 @@ import { Suspense } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Button, Card, LoadingScreen } from '@/components/ui';
-import InstrumentIcon from '@/components/InstrumentIcon';
+import InstrumentIcon, { parseInstrumentList } from '@/components/InstrumentIcon';
 import { cn, formatDate, getInitials } from '@/lib/utils';
 import { Music, School, Calendar, ArrowLeft, Users, MapPin, Mail } from 'lucide-react';
 import SocialLinkIcon from '@/components/SocialLinkIcon';
@@ -113,10 +113,12 @@ async function MemberProfilePageContent({ slug }: { slug: string }) {
               {/* Quick Stats — register row */}
               <div className="flex flex-wrap gap-x-8 gap-y-3 mt-6 pt-5 border-t-2 border-ink">
                 {member.instrument && (
-                  <div className="flex items-center gap-2">
-                    <InstrumentIcon instrument={member.instrument} className="w-4 h-4 text-ballpoint" />
-                    <span className="text-ink/75 text-sm">{member.instrument}</span>
-                  </div>
+                  parseInstrumentList(member.instrument).map((instrument, index) => (
+                    <div key={`${instrument.toLowerCase()}-${index}`} className="flex items-center gap-2">
+                      <InstrumentIcon instrument={instrument} className="w-4 h-4 text-ballpoint" />
+                      <span className="text-ink/75 text-sm">{instrument}</span>
+                    </div>
+                  ))
                 )}
                 {member.currentSchool && (
                   <div className="flex items-center gap-2">

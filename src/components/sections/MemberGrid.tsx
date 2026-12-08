@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { Card, Badge } from '@/components/ui';
-import InstrumentIcon from '@/components/InstrumentIcon';
+import InstrumentIcon, { parseInstrumentList } from '@/components/InstrumentIcon';
 import SocialLinkIcon from '@/components/SocialLinkIcon';
 import { cn, getInitials, truncate } from '@/lib/utils';
 import { Mail, School } from 'lucide-react';
@@ -108,9 +108,15 @@ export default function MemberGrid({
                   {/* Tags: instrument + school — the "different schools" thread */}
                   <div className="mb-3 flex flex-wrap gap-2">
                     {member.instrument && (
-                      <span className="inline-flex items-center gap-1 border border-ink/20 px-2 py-0.5 text-xs text-ink/60">
-                        <InstrumentIcon instrument={member.instrument} className="h-3 w-3" /> {member.instrument}
-                      </span>
+                      parseInstrumentList(member.instrument).map((instrument, index) => (
+                        <span
+                          key={`${instrument.toLowerCase()}-${index}`}
+                          className="inline-flex items-center gap-1 border border-ink/20 px-2 py-0.5 text-xs text-ink/60"
+                        >
+                          <InstrumentIcon instrument={instrument} className="h-3 w-3" />
+                          {instrument}
+                        </span>
+                      ))
                     )}
                     {member.currentSchool && (
                       <span className="inline-flex items-center gap-1 border border-uniform/40 px-2 py-0.5 text-xs text-uniform">

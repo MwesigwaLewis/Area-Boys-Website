@@ -82,7 +82,7 @@ async function ContactPageContent() {
               </div>
               <h3 className="text-lg text-ink mb-1">Our Location</h3>
               <p className="text-ink/55 text-sm mb-3">Based in Uganda</p>
-              <p className="text-ink/70 text-sm">{siteSettings?.address || ''}</p>
+              <p className="text-ink/70 text-sm">{siteSettings?.address || 'Kampala, Uganda'}</p>
             </Card>
           </div>
         </div>

@@ -133,12 +133,12 @@ export default function BulkAddMembersPage() {
                 id="members"
                 value={memberLines}
                 onChange={(event) => setMemberLines(event.target.value)}
-                placeholder={'Alex Smith | Guitar\nJamie Jones | Vocals\nTaylor Lee | Drums'}
+                placeholder={'Alex Smith | Guitar, Vocals\nJamie Jones | Vocals\nTaylor Lee | Drums'}
                 rows={9}
                 required
               />
               <p className="text-sm text-ink/55">
-                One member per line: <code>Name | Instrument</code>. Instrument is optional.
+                One member per line: <code>Name | Instrument(s)</code>. Separate multiple instruments with commas; the instrument is optional.
                 Duplicate names receive unique usernames and profile links.
               </p>
             </div>

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { Card, Button, Input, Label, Textarea, LoadingScreen } from '@/components/ui';
-import { MediaUploadField } from '@/components/forms';
+import { OpenGraphImageEditor } from '@/components/forms';
 import { ArrowLeft, Save, AlertCircle, CheckCircle2 } from 'lucide-react';
 
 export default function AdminSeoSettingsPage() {
@@ -153,14 +153,9 @@ export default function AdminSeoSettingsPage() {
                   <Label htmlFor="ogDescription">Share Description (optional)</Label>
                   <Textarea id="ogDescription" name="ogDescription" value={formData.ogDescription} onChange={handleChange} rows={2} placeholder="Falls back to Meta Description if left blank" />
                 </div>
-                <MediaUploadField
-                  label="Share Image"
+                <OpenGraphImageEditor
                   value={formData.ogImage}
-                  previewUrl={formData.ogImage || undefined}
                   onChange={(id, url) => setFormData((prev) => ({ ...prev, ogImage: url || id }))}
-                  accept="image/*"
-                  kind="image"
-                  helpText="Shown when the site is shared on social media. Recommended: 1200×630px."
                 />
                 <div className="space-y-2">
                   <Label htmlFor="twitterCard">Twitter Card Format</Label>
