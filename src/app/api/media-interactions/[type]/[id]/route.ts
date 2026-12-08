@@ -42,7 +42,7 @@ async function loadPublicTarget(type: string, id: string) {
   if (!isPublic) return null;
 
   const [sectionEnabled, likesGloballyEnabled, downloadsGloballyEnabled] = await Promise.all([
-    isPublicFeatureEnabled(contentType === 'memory' ? 'memories' : 'events'),
+    isPublicFeatureEnabled(contentType === 'memory' ? 'memories' : 'performances'),
     isPublicFeatureEnabled('media_likes'),
     isPublicFeatureEnabled('media_download_counts'),
   ]);
