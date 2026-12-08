@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { HeroSection, GroupPhotoSection, FeaturedContent } from '@/components/sections';
 import { getPublicSiteConfig, isPublicFeatureEnabled } from '@/lib/public-site-config';
+import { SITE_CONFIG } from '@/lib/constants';
 
 // Loading fallback
 function Loading() {
@@ -13,6 +14,13 @@ function Loading() {
 // Async components
 async function HomePageContent() {
   const { featureFlags, siteSettings } = await getPublicSiteConfig();
+  const siteName = siteSettings?.siteName || SITE_CONFIG.name;
+  const websiteStructuredData = {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: siteName,
+    url: new URL('/', SITE_CONFIG.url).toString(),
+  };
   const [heroSection, featuredMembers, featuredSongs, featuredMemories, upcomingEvents] = await Promise.all([
     db.heroSection.findFirst({ publicCache: true, include: { backgroundImage: true } }),
     featureFlags.band && featureFlags.member_profiles ? db.memberProfile.findMany({
@@ -47,6 +55,10 @@ async function HomePageContent() {
 
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteStructuredData).replace(/</g, '\\u003c') }}
+      />
       {/* Hero Section */}
       {heroSection?.isActive !== false && (
         <HeroSection

@@ -104,13 +104,24 @@ export const authConfig = {
         pathname === '/member/media' ||
         pathname.startsWith('/member/media/') ||
         pathname === '/member/settings' ||
-        pathname.startsWith('/member/settings/');
+        pathname.startsWith('/member/settings/') ||
+        pathname === '/member/memories' ||
+        pathname.startsWith('/member/memories/');
 
       const isAdminProtected = pathname === '/admin' || pathname.startsWith('/admin/');
       const isAdminLoginPage = pathname === '/admin/login' || pathname.startsWith('/admin/login/');
       const isMemberLoginPage = pathname === '/member/login' || pathname.startsWith('/member/login/');
       const isPasswordChangePage = pathname === '/member/change-password';
       const isPasswordChangeApi = pathname === '/api/members/me/password';
+      const isMemberPresenceApi = pathname === '/api/members/me/presence';
+      const isMemberAccountApi =
+        pathname === '/api/members/me' || pathname.startsWith('/api/members/me/');
+      const isMemberMediaApi =
+        pathname === '/api/media' ||
+        (pathname.startsWith('/api/media/') && !pathname.endsWith('/download'));
+      const isMemberProtectedApi =
+        (isMemberAccountApi && !isPasswordChangeApi && !isMemberPresenceApi) ||
+        isMemberMediaApi;
       const isAuthApi = pathname.startsWith('/api/auth/');
       const isApiRoute = pathname.startsWith('/api/');
 
@@ -119,19 +130,24 @@ export const authConfig = {
       }
 
       if (role === 'MEMBER' && auth?.user?.mustChangePassword) {
-        if (isPasswordChangePage || isPasswordChangeApi) {
+        if (isPasswordChangePage || isPasswordChangeApi || isMemberPresenceApi) {
           return true;
         }
-        if (isApiRoute) {
+        if (isMemberProtected) {
+          return NextResponse.redirect(new URL('/member/change-password', request.url));
+        }
+        if (isApiRoute && isMemberProtectedApi) {
           return NextResponse.json(
             { success: false, error: 'PASSWORD_CHANGE_REQUIRED' },
             { status: 403 }
           );
         }
-        return NextResponse.redirect(new URL('/member/change-password', request.url));
       }
 
       if (isPasswordChangePage) {
+        if (role === 'MEMBER' && auth?.user?.mustChangePassword) {
+          return true;
+        }
         const destination =
           role === 'ADMIN'
             ? '/admin/dashboard'
@@ -167,7 +183,12 @@ export const authConfig = {
 
       if (isMemberProtected) {
         if (role !== 'MEMBER' && role !== 'ADMIN') {
-          return NextResponse.redirect(new URL('/member/login', request.url));
+          const loginUrl = new URL('/member/login', request.url);
+          loginUrl.searchParams.set(
+            'callbackUrl',
+            `${pathname}${request.nextUrl.search}`
+          );
+          return NextResponse.redirect(loginUrl);
         }
         return true;
       }

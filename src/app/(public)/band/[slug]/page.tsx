@@ -1,4 +1,5 @@
 import db from '@/lib/db-helpers';
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import Image from 'next/image';
@@ -9,10 +10,76 @@ import { cn, formatDate, getInitials } from '@/lib/utils';
 import { Music, School, Calendar, ArrowLeft, Users, MapPin, Mail } from 'lucide-react';
 import SocialLinkIcon from '@/components/SocialLinkIcon';
 import { getPublicSiteConfig } from '@/lib/public-site-config';
+import { SITE_CONFIG } from '@/lib/constants';
 
 // Loading fallback
 function Loading() {
   return <LoadingScreen message="Pulling the file..." />;
+}
+
+function getMemberSeoDescription(member: {
+  displayName: string;
+  role?: string | null;
+  instrument?: string | null;
+  currentSchool?: string | null;
+  biography?: string | null;
+}, siteName: string): string {
+  const biography = member.biography?.replace(/\s+/g, ' ').trim();
+  const details = [member.role, member.instrument, member.currentSchool, biography]
+    .filter((detail): detail is string => Boolean(detail?.trim()))
+    .join('. ');
+  const description = details
+    ? `${member.displayName} is a member of ${siteName}. ${details}`
+    : `Meet ${member.displayName}, a member of ${siteName}.`;
+
+  return description.length > 160
+    ? `${description.slice(0, 157).trimEnd()}...`
+    : description;
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const { featureFlags, siteSettings } = await getPublicSiteConfig();
+  const siteName = siteSettings?.siteName || SITE_CONFIG.name;
+  if (!featureFlags.band || !featureFlags.member_profiles) notFound();
+
+  const member = await db.memberProfile.findUnique({
+    publicCache: true,
+    where: { slug, isPublic: true, status: 'ACTIVE' },
+    include: { profilePhoto: featureFlags.member_photos },
+  });
+  if (!member || !member.isPublic || member.status !== 'ACTIVE') notFound();
+
+  const canonicalUrl = new URL(`/band/${encodeURIComponent(member.slug)}`, SITE_CONFIG.url).toString();
+  const description = getMemberSeoDescription(member, siteName);
+  const profileImage = member.profilePhoto?.url
+    ? [{ url: member.profilePhoto.url, alt: `${member.displayName} profile photo` }]
+    : undefined;
+  const shareTitle = `${member.displayName} | ${siteName}`;
+
+  return {
+    title: { absolute: shareTitle },
+    description,
+    alternates: { canonical: canonicalUrl },
+    openGraph: {
+      type: 'website',
+      siteName,
+      title: shareTitle,
+      description,
+      url: canonicalUrl,
+      ...(profileImage ? { images: profileImage } : {}),
+    },
+    twitter: {
+      card: profileImage ? 'summary_large_image' : 'summary',
+      title: shareTitle,
+      description,
+      ...(profileImage ? { images: profileImage.map(({ url }) => url) } : {}),
+    },
+  };
 }
 
 // Async component

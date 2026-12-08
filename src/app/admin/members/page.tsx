@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
-import { Card, Button, Input, Select, SelectItem, Badge, Avatar, LoadingScreen, ProfilePhotoImage } from '@/components/ui';
+import { Card, Button, Input, Select, SelectItem, Badge, Avatar, LoadingScreen, ProfilePhotoImage, Switch } from '@/components/ui';
 import { cn, formatDate, getInitials } from '@/lib/utils';
 import { MEMBER_PRESENCE_ADMIN_REFRESH_INTERVAL_MS } from '@/lib/member-presence';
 import { 
@@ -36,6 +36,7 @@ export default function AdminMembersPage() {
   const [isDeletingUnlinkedAccounts, setIsDeletingUnlinkedAccounts] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [presenceLastUpdated, setPresenceLastUpdated] = useState<number | null>(null);
+  const [isPresenceRefreshEnabled, setIsPresenceRefreshEnabled] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [visibilityFilter, setVisibilityFilter] = useState('all');
@@ -53,7 +54,11 @@ export default function AdminMembersPage() {
   }, [status, session, router]);
 
   useEffect(() => {
-    if (status !== 'authenticated' || session?.user?.role !== 'ADMIN') return;
+    if (
+      status !== 'authenticated' ||
+      session?.user?.role !== 'ADMIN' ||
+      !isPresenceRefreshEnabled
+    ) return;
 
     let requestInFlight = false;
     const refreshPresence = async () => {
@@ -85,6 +90,7 @@ export default function AdminMembersPage() {
       }
     };
 
+    void refreshPresence();
     const intervalId = window.setInterval(
       () => void refreshPresence(),
       MEMBER_PRESENCE_ADMIN_REFRESH_INTERVAL_MS
@@ -94,7 +100,7 @@ export default function AdminMembersPage() {
       window.clearInterval(intervalId);
       document.removeEventListener('visibilitychange', refreshPresence);
     };
-  }, [status, session?.user?.role]);
+  }, [status, session?.user?.role, isPresenceRefreshEnabled]);
 
   const fetchMembers = async () => {
     try {
@@ -294,17 +300,29 @@ export default function AdminMembersPage() {
                     Active now
                   </h2>
                   <p className="mt-1 text-sm text-ink/55">
-                    Seen in the last 2 minutes. Automatically refreshes every{' '}
-                    {MEMBER_PRESENCE_ADMIN_REFRESH_INTERVAL_MS / 1000} seconds
+                    Seen in the last 2 minutes.{' '}
+                    {isPresenceRefreshEnabled
+                      ? `Auto-refresh is on (${MEMBER_PRESENCE_ADMIN_REFRESH_INTERVAL_MS / 1000}s).`
+                      : 'Auto-refresh is off.'}
                     {presenceLastUpdated
                       ? ` · updated ${new Date(presenceLastUpdated).toLocaleTimeString()}`
                       : ''}
                     .
                   </p>
                 </div>
-                <Badge variant="subtle" className="rotate-0">
-                  {signedInMembers.length + signedInUnlinkedAccounts.length} active
-                </Badge>
+                <div className="flex flex-wrap items-center gap-4">
+                  <div className="flex items-center gap-3">
+                    <span className="text-sm font-medium text-ink">Auto-refresh</span>
+                    <Switch
+                      checked={isPresenceRefreshEnabled}
+                      onCheckedChange={setIsPresenceRefreshEnabled}
+                      aria-label="Automatically refresh member sign-in status"
+                    />
+                  </div>
+                  <Badge variant="subtle" className="rotate-0">
+                    {signedInMembers.length + signedInUnlinkedAccounts.length} active
+                  </Badge>
+                </div>
               </div>
               {signedInMembers.length + signedInUnlinkedAccounts.length > 0 ? (
                 <ul className="flex flex-wrap gap-3">

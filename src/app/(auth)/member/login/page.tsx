@@ -13,6 +13,19 @@ interface LoginFormState {
   error: string | null;
 }
 
+function getSafeCallbackUrl(): string {
+  const requestedUrl = new URLSearchParams(window.location.search).get('callbackUrl');
+  if (!requestedUrl) return '/';
+
+  try {
+    const destination = new URL(requestedUrl, window.location.origin);
+    if (destination.origin !== window.location.origin) return '/';
+    return `${destination.pathname}${destination.search}${destination.hash}`;
+  } catch {
+    return '/';
+  }
+}
+
 export default function MemberLoginPage() {
   const [form, setForm] = useState<LoginFormState>({
     username: '',
@@ -35,7 +48,7 @@ export default function MemberLoginPage() {
         username: form.username,
         password: form.password,
         redirect: false,
-        callbackUrl: '/member/change-password',
+        callbackUrl: getSafeCallbackUrl(),
       });
 
       if (result?.error) {
