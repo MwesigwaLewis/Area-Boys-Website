@@ -7,7 +7,7 @@ import { ERROR_MESSAGES, SUCCESS_MESSAGES } from '@/lib/constants';
 import storage from '@/lib/db-helpers';
 import { getPublicSiteConfig } from '@/lib/public-site-config';
 import { getFeatureNotFoundResponse } from '@/lib/public-api';
-import { MEMBER_PRESENCE_ACTIVE_WINDOW_MS } from '@/lib/member-presence';
+import { getLastSeenAt, MEMBER_PRESENCE_ACTIVE_WINDOW_MS } from '@/lib/member-presence';
 
 // Schema for creating a member
 const CreateMemberSchema = z.object({
@@ -83,21 +83,21 @@ export async function GET() {
 
     const now = Date.now();
     const activeSince = now - MEMBER_PRESENCE_ACTIVE_WINDOW_MS;
-    const activeMemberUserIds = new Set(
-      (await Promise.all(
-        users
-          .filter((user) => user.role === 'MEMBER')
-          .map(async (user) => {
-            const sessions = await sessionStorage.listByUserId(user.id);
-            return sessions.some((memberSession) =>
+    const memberPresenceEntries = await Promise.all(
+      users
+        .filter((user) => user.role === 'MEMBER')
+        .map(async (user) => {
+          const sessions = await sessionStorage.listByUserId(user.id);
+          return [user.id, {
+            isSignedIn: sessions.some((memberSession) =>
               Date.parse(memberSession.expires) > now &&
               Date.parse(memberSession.lastSeen || '') >= activeSince
-            )
-              ? user.id
-              : null;
-          })
-      )).filter((userId): userId is string => userId !== null)
+            ),
+            lastSeen: getLastSeenAt(user.lastLogin, sessions),
+          }] as const;
+        })
     );
+    const memberPresenceByUserId = new Map(memberPresenceEntries);
 
     const linkedUserIds = new Set(members.map((member: { userId: string }) => member.userId));
     const unlinkedAccounts = users
@@ -107,14 +107,16 @@ export async function GET() {
         username: user.username,
         email: user.email,
         canUploadMemories: user.canUploadMemories !== false,
-        isSignedIn: activeMemberUserIds.has(user.id),
+        isSignedIn: memberPresenceByUserId.get(user.id)?.isSignedIn ?? false,
+        lastSeen: memberPresenceByUserId.get(user.id)?.lastSeen ?? null,
       }));
     
     return NextResponse.json({
       success: true,
       data: members.map((member: { userId: string }) => ({
         ...member,
-        isSignedIn: activeMemberUserIds.has(member.userId),
+        isSignedIn: memberPresenceByUserId.get(member.userId)?.isSignedIn ?? false,
+        lastSeen: memberPresenceByUserId.get(member.userId)?.lastSeen ?? null,
       })),
       unlinkedAccounts,
     });

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { sessionStorage, userStorage } from '@/lib/storage';
-import { MEMBER_PRESENCE_ACTIVE_WINDOW_MS } from '@/lib/member-presence';
+import { getLastSeenAt, MEMBER_PRESENCE_ACTIVE_WINDOW_MS } from '@/lib/member-presence';
 import { ERROR_MESSAGES } from '@/lib/constants';
 
 export const dynamic = 'force-dynamic';
@@ -19,24 +19,30 @@ export async function GET() {
     const users = await userStorage.list();
     const now = Date.now();
     const activeSince = now - MEMBER_PRESENCE_ACTIVE_WINDOW_MS;
-    const activeUserIds = (
-      await Promise.all(
-        users
-          .filter((user) => user.role === 'MEMBER')
-          .map(async (user) => {
-            const sessions = await sessionStorage.listByUserId(user.id);
-            return sessions.some((memberSession) =>
+    const memberPresence = await Promise.all(
+      users
+        .filter((user) => user.role === 'MEMBER')
+        .map(async (user) => {
+          const sessions = await sessionStorage.listByUserId(user.id);
+          return {
+            userId: user.id,
+            isSignedIn: sessions.some((memberSession) =>
               Date.parse(memberSession.expires) > now &&
               Date.parse(memberSession.lastSeen || '') >= activeSince
-            )
-              ? user.id
-              : null;
-          })
-      )
-    ).filter((userId): userId is string => userId !== null);
+            ),
+            lastSeen: getLastSeenAt(user.lastLogin, sessions),
+          };
+        })
+    );
+    const activeUserIds = memberPresence
+      .filter((presence) => presence.isSignedIn)
+      .map((presence) => presence.userId);
+    const lastSeenByUserId = Object.fromEntries(
+      memberPresence.map(({ userId, lastSeen }) => [userId, lastSeen])
+    );
 
     return NextResponse.json(
-      { success: true, data: { activeUserIds } },
+      { success: true, data: { activeUserIds, lastSeenByUserId } },
       { headers: { 'Cache-Control': 'no-store' } }
     );
   } catch (error) {

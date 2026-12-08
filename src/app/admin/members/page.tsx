@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { Card, Button, Input, Select, SelectItem, Badge, Avatar, LoadingScreen, ProfilePhotoImage, Switch } from '@/components/ui';
-import { cn, formatDate, getInitials } from '@/lib/utils';
+import { cn, formatRelativeDate, getInitials } from '@/lib/utils';
 import { MEMBER_PRESENCE_ADMIN_REFRESH_INTERVAL_MS } from '@/lib/member-presence';
 import { 
   Users, 
@@ -22,6 +22,13 @@ import {
   ArrowLeft
 } from 'lucide-react';
 
+function isLastSeenMap(value: unknown): value is Record<string, string | null> {
+  return typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.values(value).every((lastSeen) => lastSeen === null || typeof lastSeen === 'string');
+}
+
 export default function AdminMembersPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
@@ -32,6 +39,7 @@ export default function AdminMembersPage() {
     email?: string | null;
     canUploadMemories: boolean;
     isSignedIn: boolean;
+    lastSeen: string | null;
   }>>([]);
   const [isDeletingUnlinkedAccounts, setIsDeletingUnlinkedAccounts] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -68,19 +76,42 @@ export default function AdminMembersPage() {
       try {
         const response = await fetch('/api/members/presence', { cache: 'no-store' });
         if (!response.ok) throw new Error('Failed to refresh member sign-in status');
-        const data = await response.json();
-        if (!data.success || !Array.isArray(data.data?.activeUserIds)) {
+        const data: {
+          success?: boolean;
+          error?: string;
+          data?: {
+            activeUserIds?: unknown;
+            lastSeenByUserId?: unknown;
+          };
+        } = await response.json();
+        const presenceData = data.data;
+        if (
+          !data.success ||
+          !presenceData ||
+          !Array.isArray(presenceData.activeUserIds) ||
+          !presenceData.activeUserIds.every((userId): userId is string => typeof userId === 'string') ||
+          !isLastSeenMap(presenceData.lastSeenByUserId)
+        ) {
           throw new Error(data.error || 'The presence response was invalid');
         }
 
-        const activeUserIds = new Set<string>(data.data.activeUserIds);
+        const activeUserIds = new Set(presenceData.activeUserIds);
+        const lastSeenByUserId = presenceData.lastSeenByUserId;
         setMembers((currentMembers) => currentMembers.map((member) => {
           const isSignedIn = activeUserIds.has(member.userId);
-          return member.isSignedIn === isSignedIn ? member : { ...member, isSignedIn };
+          return {
+            ...member,
+            isSignedIn,
+            lastSeen: lastSeenByUserId[member.userId] ?? null,
+          };
         }));
         setUnlinkedAccounts((currentAccounts) => currentAccounts.map((account) => {
           const isSignedIn = activeUserIds.has(account.id);
-          return account.isSignedIn === isSignedIn ? account : { ...account, isSignedIn };
+          return {
+            ...account,
+            isSignedIn,
+            lastSeen: lastSeenByUserId[account.id] ?? null,
+          };
         }));
         setPresenceLastUpdated(Date.now());
       } catch (error) {
@@ -378,6 +409,9 @@ export default function AdminMembersPage() {
                     <div>
                       <p className="font-medium text-ink">@{account.username}</p>
                       {account.email && <p className="text-sm text-ink/50">{account.email}</p>}
+                      <p className="mt-1 text-xs text-ink/50">
+                        Last seen: {account.lastSeen ? formatRelativeDate(account.lastSeen) : 'Never'}
+                      </p>
                     </div>
                     <Button
                       type="button"
@@ -477,6 +511,9 @@ export default function AdminMembersPage() {
                       <h3 className="text-ink font-semibold">{member.displayName}</h3>
                       <span className="text-ink/55 text-sm">@{member.user.username}</span>
                     </div>
+                    <p className="mt-1 text-xs text-ink/50">
+                      Last seen: {member.lastSeen ? formatRelativeDate(member.lastSeen) : 'Never'}
+                    </p>
                     <div className="flex flex-wrap gap-2 mt-2">
                       {member.instrument && (
                         <Badge variant="glass">
