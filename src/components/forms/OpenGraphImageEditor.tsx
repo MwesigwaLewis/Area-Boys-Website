@@ -296,7 +296,7 @@ export function OpenGraphImageEditor({ value, onChange }: OpenGraphImageEditorPr
             </button>
           </div>
           <p className="text-ink/45 text-xs">
-            Drag to position the photo and zoom out to include more of it. Any uncovered edges use a blurred version of the photo.
+            Uncovered edges use a blurred version of the photo.
           </p>
         </div>
       ) : (

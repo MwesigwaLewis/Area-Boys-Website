@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { signIn } from 'next-auth/react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, Music } from 'lucide-react';
 import { Button, Card, Input, Label, PasswordInput } from '@/components/ui';
@@ -15,7 +14,6 @@ interface LoginFormState {
 }
 
 export default function MemberLoginPage() {
-  const router = useRouter();
   const [form, setForm] = useState<LoginFormState>({
     username: '',
     password: '',
@@ -37,7 +35,7 @@ export default function MemberLoginPage() {
         username: form.username,
         password: form.password,
         redirect: false,
-        callbackUrl: '/member/login',
+        callbackUrl: '/member/change-password',
       });
 
       if (result?.error) {
@@ -49,7 +47,7 @@ export default function MemberLoginPage() {
             : result.error ?? 'Something went wrong. Please try again.',
         }));
       } else if (result?.url) {
-        router.push(result.url);
+        window.location.assign(result.url);
       } else {
         setForm((prev) => ({
           ...prev,
