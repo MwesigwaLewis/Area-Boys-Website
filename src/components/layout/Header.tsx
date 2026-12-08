@@ -20,7 +20,7 @@ const NAV_ITEMS = [
   { href: '/music', label: 'Music', feature: 'music' },
   { href: '/memories', label: 'Memories', feature: 'memories' },
   { href: '/events', label: 'Events', feature: 'events' },
-  { href: '/performances', label: 'Performances', feature: 'events' },
+  { href: '/performances', label: 'Performances', feature: 'performances' },
   { href: '/updates', label: 'Updates', feature: 'updates' },
   { href: '/contact', label: 'Contact', feature: 'contact' },
 ];
@@ -69,14 +69,14 @@ export function Header({
 
       if (
         navigation?.isActive &&
-        featureFlags.events &&
+        featureFlags.performances &&
         !source.some((item) => item.href === '/performances')
       ) {
         source.push({
           key: '/performances',
           href: '/performances',
           label: 'Performances',
-          feature: 'events',
+          feature: 'performances',
           isExternal: false,
           children: [],
         });

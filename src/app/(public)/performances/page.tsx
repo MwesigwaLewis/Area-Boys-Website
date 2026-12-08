@@ -13,12 +13,13 @@ type PerformancesPageProps = {
 };
 
 export default async function PerformancesPage({ searchParams }: PerformancesPageProps) {
-  const [eventsEnabled, likesGloballyEnabled, downloadsGloballyEnabled] = await Promise.all([
+  const [performancesEnabled, eventsEnabled, likesGloballyEnabled, downloadsGloballyEnabled] = await Promise.all([
+    isPublicFeatureEnabled('performances'),
     isPublicFeatureEnabled('events'),
     isPublicFeatureEnabled('media_likes'),
     isPublicFeatureEnabled('media_download_counts'),
   ]);
-  if (!eventsEnabled) notFound();
+  if (!performancesEnabled) notFound();
 
   const { page: rawPage } = await searchParams;
   const pageValue = Array.isArray(rawPage) ? rawPage[0] : rawPage;
@@ -28,7 +29,7 @@ export default async function PerformancesPage({ searchParams }: PerformancesPag
   const performances = await db.performance.findMany({
     publicCache: true,
     where: { isPublic: true },
-    include: { video: true, event: true },
+    include: { video: true, ...(eventsEnabled ? { event: true } : {}) },
     orderBy: [{ date: 'desc' }, { orderIndex: 'asc' }],
   });
   const playablePerformances = performances
@@ -95,7 +96,7 @@ export default async function PerformancesPage({ searchParams }: PerformancesPag
                         {performance.description}
                       </p>
                     )}
-                    {performance.event && (
+                    {eventsEnabled && performance.event && (
                       <Link
                         href={`/events/${performance.event.slug}`}
                         className="mt-5 inline-flex items-center gap-2 text-sm text-ballpoint underline underline-offset-4 hover:text-stamp"

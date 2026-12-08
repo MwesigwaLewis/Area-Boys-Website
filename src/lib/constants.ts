@@ -109,8 +109,9 @@ export const DEFAULT_FEATURE_TOGGLES = [
   { featureName: 'music', displayName: 'Music', category: FEATURE_CATEGORIES.SECTIONS, status: FEATURE_STATUS.ENABLED, orderIndex: 4 },
   { featureName: 'memories', displayName: 'Memories', category: FEATURE_CATEGORIES.SECTIONS, status: FEATURE_STATUS.ENABLED, orderIndex: 5 },
   { featureName: 'events', displayName: 'Events', category: FEATURE_CATEGORIES.SECTIONS, status: FEATURE_STATUS.ENABLED, orderIndex: 6 },
-  { featureName: 'updates', displayName: 'Updates/News', category: FEATURE_CATEGORIES.SECTIONS, status: FEATURE_STATUS.ENABLED, orderIndex: 7 },
-  { featureName: 'contact', displayName: 'Contact/Community', category: FEATURE_CATEGORIES.SECTIONS, status: FEATURE_STATUS.ENABLED, orderIndex: 8 },
+  { featureName: 'performances', displayName: 'Performances', description: 'Show public performance videos independently of the Events page.', category: FEATURE_CATEGORIES.SECTIONS, status: FEATURE_STATUS.ENABLED, orderIndex: 7 },
+  { featureName: 'updates', displayName: 'Updates/News', category: FEATURE_CATEGORIES.SECTIONS, status: FEATURE_STATUS.ENABLED, orderIndex: 8 },
+  { featureName: 'contact', displayName: 'Contact/Community', category: FEATURE_CATEGORIES.SECTIONS, status: FEATURE_STATUS.ENABLED, orderIndex: 9 },
   
   // Features
   { featureName: 'guestbook', displayName: 'Guestbook', description: 'Allow visitors to leave messages on the Contact page.', category: FEATURE_CATEGORIES.FEATURES, status: FEATURE_STATUS.ENABLED, orderIndex: 1 },

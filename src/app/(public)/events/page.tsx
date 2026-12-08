@@ -13,7 +13,11 @@ function Loading() {
 
 // Async component
 async function EventsPageContent() {
-  if (!(await isPublicFeatureEnabled('events'))) notFound();
+  const [eventsEnabled, performancesEnabled] = await Promise.all([
+    isPublicFeatureEnabled('events'),
+    isPublicFeatureEnabled('performances'),
+  ]);
+  if (!eventsEnabled) notFound();
 
   const events = await db.event.findMany({
     publicCache: true,
@@ -46,14 +50,16 @@ async function EventsPageContent() {
         subtitle="Our performances and gatherings"
         showPast={true}
       />
-      <div className="container mx-auto px-4 pb-12 text-center">
-        <Link
-          href="/performances"
-          className="inline-flex items-center border-b border-ballpoint pb-1 text-ballpoint transition-colors hover:border-stamp hover:text-stamp"
-        >
-          Watch band performances
-        </Link>
-      </div>
+      {performancesEnabled && (
+        <div className="container mx-auto px-4 pb-12 text-center">
+          <Link
+            href="/performances"
+            className="inline-flex items-center border-b border-ballpoint pb-1 text-ballpoint transition-colors hover:border-stamp hover:text-stamp"
+          >
+            Watch band performances
+          </Link>
+        </div>
+      )}
     </>
   );
 }

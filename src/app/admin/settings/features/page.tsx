@@ -6,7 +6,7 @@ import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { z } from 'zod';
 import { AlertCircle, ArrowLeft, Search, Trash2 } from 'lucide-react';
-import { Badge, Button, Card, Input, LoadingScreen, Select, SelectItem } from '@/components/ui';
+import { Badge, Button, Card, Input, LoadingScreen, Select, SelectItem, Switch } from '@/components/ui';
 import { DEFAULT_FEATURE_TOGGLES } from '@/lib/constants';
 
 const featureSchema = z.object({
@@ -285,6 +285,7 @@ function FeatureCard({
 }) {
   const statusLabel = feature.status === 'ENABLED' ? 'Available to visitors' : 'Unavailable to visitors';
   const statusColor = feature.status === 'ENABLED' ? 'text-uniform' : 'text-stamp';
+  const useAccessSwitch = feature.featureName === 'events' || feature.featureName === 'performances';
 
   return (
     <Card variant="glass" className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between">
@@ -298,28 +299,50 @@ function FeatureCard({
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <div className="w-full sm:w-64">
-          <label htmlFor={`feature-status-${feature.id}`} className="mb-1 block text-xs font-medium text-ink/65">
-            Visitor access
-          </label>
-          <Select
-            id={`feature-status-${feature.id}`}
-            value={feature.status}
-            disabled={isUpdating}
-            onChange={(event) => {
-              const status = featureStatusSchema.safeParse(event.target.value);
-              if (status.success) void onStatusChange(status.data);
-            }}
-            aria-describedby={`feature-status-description-${feature.id}`}
-          >
-            <SelectItem value="ENABLED">Enabled — available</SelectItem>
-            <SelectItem value="DISABLED">Disabled — blocked</SelectItem>
-            <SelectItem value="HIDDEN">Hidden — blocked</SelectItem>
-          </Select>
-          <p id={`feature-status-description-${feature.id}`} className="mt-1 text-[11px] text-ink/45">
-            {isUpdating ? 'Saving status...' : statusDescription(feature.status)}
-          </p>
-        </div>
+        {useAccessSwitch ? (
+          <div className="flex items-center gap-3">
+            <div>
+              <label htmlFor={`feature-status-${feature.id}`} className="block text-xs font-medium text-ink/65">
+                Visitor access
+              </label>
+              <p id={`feature-status-description-${feature.id}`} className="mt-1 text-[11px] text-ink/45">
+                {isUpdating ? 'Saving status...' : statusDescription(feature.status)}
+              </p>
+            </div>
+            <Switch
+              id={`feature-status-${feature.id}`}
+              checked={feature.status === 'ENABLED'}
+              disabled={isUpdating}
+              onCheckedChange={(enabled) => {
+                void onStatusChange(enabled ? 'ENABLED' : 'DISABLED');
+              }}
+              aria-label={`${feature.displayName} visitor access`}
+            />
+          </div>
+        ) : (
+          <div className="w-full sm:w-64">
+            <label htmlFor={`feature-status-${feature.id}`} className="mb-1 block text-xs font-medium text-ink/65">
+              Visitor access
+            </label>
+            <Select
+              id={`feature-status-${feature.id}`}
+              value={feature.status}
+              disabled={isUpdating}
+              onChange={(event) => {
+                const status = featureStatusSchema.safeParse(event.target.value);
+                if (status.success) void onStatusChange(status.data);
+              }}
+              aria-describedby={`feature-status-description-${feature.id}`}
+            >
+              <SelectItem value="ENABLED">Enabled — available</SelectItem>
+              <SelectItem value="DISABLED">Disabled — blocked</SelectItem>
+              <SelectItem value="HIDDEN">Hidden — blocked</SelectItem>
+            </Select>
+            <p id={`feature-status-description-${feature.id}`} className="mt-1 text-[11px] text-ink/45">
+              {isUpdating ? 'Saving status...' : statusDescription(feature.status)}
+            </p>
+          </div>
+        )}
         {!isBuiltIn && (
           <Button type="button" variant="glass" size="sm" onClick={() => void onDelete()} aria-label={`Delete ${feature.displayName}`}>
             <Trash2 className="mr-2 h-4 w-4" />

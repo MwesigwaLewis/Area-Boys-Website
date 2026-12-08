@@ -101,10 +101,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (featureFlags.story) pages.push(getPageEntry('/story', 0.6, 'monthly'));
   if (featureFlags.music) pages.push(getPageEntry('/music', 0.8, 'weekly'));
   if (featureFlags.memories) pages.push(getPageEntry('/memories', 0.7, 'weekly'));
-  if (featureFlags.events) {
-    pages.push(getPageEntry('/events', 0.7, 'weekly'));
-    pages.push(getPageEntry('/performances', 0.7, 'weekly'));
-  }
+  if (featureFlags.events) pages.push(getPageEntry('/events', 0.7, 'weekly'));
+  if (featureFlags.performances) pages.push(getPageEntry('/performances', 0.7, 'weekly'));
   if (featureFlags.updates) pages.push(getPageEntry('/updates', 0.7, 'weekly'));
   if (featureFlags.contact) pages.push(getPageEntry('/contact', 0.5, 'yearly'));
 
