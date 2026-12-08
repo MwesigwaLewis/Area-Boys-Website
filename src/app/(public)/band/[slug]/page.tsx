@@ -97,11 +97,6 @@ async function MemberProfilePageContent({ slug }: { slug: string }) {
                     </div>
                   )}
                 </div>
-                {member.featured && (
-                  <div className="mt-4 text-center">
-                    <span className="stamp text-stamp text-xs">Featured Member</span>
-                  </div>
-                )}
               </div>
             </div>
 

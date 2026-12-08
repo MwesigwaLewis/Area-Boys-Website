@@ -20,7 +20,6 @@ interface Member {
   profilePhoto?: { url?: string; altText?: string } | null;
   socialMedia?: Array<{ platform: string; url: string }>;
   publicEmail?: string;
-  isFeatured: boolean;
 }
 
 interface MemberGridProps {
@@ -66,7 +65,6 @@ export default function MemberGrid({
         {showFilter && (
           <div className="flex flex-wrap gap-3 mb-12">
             <Badge variant="default">All Members</Badge>
-            <Badge variant="subtle">Featured</Badge>
           </div>
         )}
 
@@ -94,11 +92,6 @@ export default function MemberGrid({
                         <span className="font-display text-3xl text-uniform">
                           {getInitials(member.displayName)}
                         </span>
-                      </div>
-                    )}
-                    {member.isFeatured && (
-                      <div className="absolute right-2 top-2 stamp bg-paper-white px-1.5 py-0.5 text-[0.6rem] text-stamp">
-                        Featured
                       </div>
                     )}
                   </div>

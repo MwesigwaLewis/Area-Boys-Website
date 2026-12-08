@@ -38,14 +38,13 @@ async function BandPageContent() {
         ? { socialMedia: true, user: { select: { email: true } } }
         : {}),
     },
-    orderBy: [{ featured: 'desc' }, { orderIndex: 'asc' }, { displayName: 'asc' }],
+    orderBy: [{ orderIndex: 'asc' }, { displayName: 'asc' }],
   });
   const sortedMembers = [...members].sort((first: any, second: any) => {
     const completenessDifference =
       getProfileCompleteness(second, featureFlags.social_links) -
       getProfileCompleteness(first, featureFlags.social_links);
     if (completenessDifference !== 0) return completenessDifference;
-    if (first.featured !== second.featured) return first.featured ? -1 : 1;
     if (first.orderIndex !== second.orderIndex) return first.orderIndex - second.orderIndex;
     return first.displayName.localeCompare(second.displayName);
   });
@@ -65,7 +64,6 @@ async function BandPageContent() {
         profilePhoto: m.profilePhoto || undefined,
         socialMedia: m.socialMedia || undefined,
         publicEmail: featureFlags.social_links && m.showEmail === true ? m.user?.email || undefined : undefined,
-        isFeatured: m.featured,
       }))}
       title="The Band"
       subtitle="Meet The Area Boys"
