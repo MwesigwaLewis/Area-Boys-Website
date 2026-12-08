@@ -10,6 +10,20 @@ function Loading() {
   return <LoadingScreen message="Calling the roll..." />;
 }
 
+function getProfileCompleteness(member: any, showSocialLinks: boolean): number {
+  const completedFields = [
+    member.profilePhoto?.url,
+    member.role?.trim(),
+    member.instrument?.trim(),
+    member.currentSchool?.trim(),
+    member.biography?.trim(),
+    showSocialLinks && member.socialMedia?.length,
+    showSocialLinks && member.showEmail === true && member.user?.email,
+  ];
+
+  return completedFields.filter(Boolean).length;
+}
+
 // Async component
 async function BandPageContent() {
   const { featureFlags } = await getPublicSiteConfig();
@@ -26,10 +40,19 @@ async function BandPageContent() {
     },
     orderBy: [{ featured: 'desc' }, { orderIndex: 'asc' }, { displayName: 'asc' }],
   });
+  const sortedMembers = [...members].sort((first: any, second: any) => {
+    const completenessDifference =
+      getProfileCompleteness(second, featureFlags.social_links) -
+      getProfileCompleteness(first, featureFlags.social_links);
+    if (completenessDifference !== 0) return completenessDifference;
+    if (first.featured !== second.featured) return first.featured ? -1 : 1;
+    if (first.orderIndex !== second.orderIndex) return first.orderIndex - second.orderIndex;
+    return first.displayName.localeCompare(second.displayName);
+  });
 
   return (
     <MemberGrid
-      members={members.map((m: any) => ({
+      members={sortedMembers.map((m: any) => ({
         id: m.id,
         displayName: m.displayName,
         slug: m.slug,
