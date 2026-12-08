@@ -1,10 +1,11 @@
 import NextAuth from 'next-auth';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import bcrypt from 'bcryptjs';
-import { timingSafeEqual } from 'node:crypto';
-import { userStorage, User } from './storage';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
+import { sessionStorage, userStorage, User } from './storage';
 import type { UserRole } from './storage';
 import { authConfig } from './auth.config';
+import { AUTH_CONFIG } from './constants';
 
 /**
  * Authentication architecture:
@@ -38,7 +39,22 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.mustChangePassword = currentUser.mustChangePassword === true;
         token.lastLogin = currentUser.lastLogin ?? undefined;
       }
+
+      if (token.role === 'MEMBER' && typeof token.id === 'string') {
+        if (!token.sessionId) token.sessionId = randomUUID();
+        const expires = new Date(Date.now() + AUTH_CONFIG.session.maxAge * 1000).toISOString();
+        await sessionStorage.trackJwtSession(token.sessionId, token.id, expires);
+      }
+
       return token;
+    },
+  },
+  events: {
+    async signOut(message) {
+      if (!('token' in message) || typeof message.token?.sessionId !== 'string') return;
+
+      const activeSession = await sessionStorage.findByToken(message.token.sessionId);
+      if (activeSession) await sessionStorage.delete(activeSession.id);
     },
   },
   providers: [

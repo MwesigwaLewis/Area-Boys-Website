@@ -227,11 +227,28 @@ export const userStorage = {
   async list(): Promise<User[]> { const ids = await redis.smembers(KEYS.users()); return getManyByIds<User>(ids, KEYS.user); },
 };
 
-// Legacy server-side session storage. NOT used by NextAuth JWT sessions (see lib/auth.ts).
+// Tracks NextAuth JWT sessions for admin presence; these records do not authenticate requests.
 export const sessionStorage = {
-  async create(data: Omit<Session, 'id' | 'createdAt'>): Promise<Session> { const id = generateId(); const session: Session = { ...data, id, createdAt: now() }; await redis.set(KEYS.session(id), session); await redis.set(KEYS.sessionByToken(data.sessionToken), id); await redis.sadd(KEYS.userSessions(data.userId), id); await redis.expire(KEYS.session(id), 30 * 24 * 60 * 60); await redis.expire(KEYS.sessionByToken(data.sessionToken), 30 * 24 * 60 * 60); return session; },
+  async create(data: Omit<Session, 'id' | 'createdAt'>): Promise<Session> { const id = generateId(); const session: Session = { ...data, id, createdAt: now() }; const ttl = Math.max(1, Math.ceil((Date.parse(data.expires) - Date.now()) / 1000)); await redis.set(KEYS.session(id), session); await redis.set(KEYS.sessionByToken(data.sessionToken), id); await redis.sadd(KEYS.userSessions(data.userId), id); await redis.expire(KEYS.session(id), ttl); await redis.expire(KEYS.sessionByToken(data.sessionToken), ttl); return session; },
   async findById(id: string): Promise<Session | null> { return (await redis.get<Session>(KEYS.session(id))) || null; },
   async findByToken(token: string): Promise<Session | null> { const id = await redis.get<string>(KEYS.sessionByToken(token)); if (!id) return null; return this.findById(id as string); },
+  async trackJwtSession(sessionToken: string, userId: string, expires: string): Promise<void> {
+    const existing = await this.findByToken(sessionToken);
+    if (!existing) {
+      await this.create({ sessionToken, userId, expires });
+      return;
+    }
+    if (existing.userId !== userId) throw new Error('Session tracking user did not match its stored session');
+
+    const expiresAt = Date.parse(existing.expires);
+    if (Number.isFinite(expiresAt) && expiresAt - Date.now() > 24 * 60 * 60 * 1000) return;
+
+    const updated = { ...existing, expires };
+    const ttl = Math.max(1, Math.ceil((Date.parse(expires) - Date.now()) / 1000));
+    await redis.set(KEYS.session(existing.id), updated);
+    await redis.expire(KEYS.session(existing.id), ttl);
+    await redis.expire(KEYS.sessionByToken(sessionToken), ttl);
+  },
   async delete(id: string): Promise<void> { const session = await this.findById(id); if (!session) return; await redis.del(KEYS.session(id)); await redis.del(KEYS.sessionByToken(session.sessionToken)); await redis.srem(KEYS.userSessions(session.userId), id); },
   async deleteByUserId(userId: string): Promise<void> { const ids = await redis.smembers(KEYS.userSessions(userId)); await Promise.all(ids.map((id) => this.delete(id as string))); },
   async listByUserId(userId: string): Promise<Session[]> { const ids = await redis.smembers(KEYS.userSessions(userId)); return getManyByIds<Session>(ids, KEYS.session); },

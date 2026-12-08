@@ -211,7 +211,7 @@ async function MemberProfilePageContent({ slug }: { slug: string }) {
                 >
                   <Image
                     src={photo.url}
-                    alt={photo.altText || `Photo of ${member.displayName}`}
+                    alt={photo.altText || `Uploaded by ${member.displayName}`}
                     fill
                     sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
                     className="object-contain grayscale-[15%] group-hover:grayscale-0 transition-all duration-300"

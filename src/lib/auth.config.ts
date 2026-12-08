@@ -1,6 +1,7 @@
 import type { NextAuthConfig } from 'next-auth';
 import { NextResponse } from 'next/server';
 import type { UserRole } from './storage';
+import { AUTH_CONFIG } from './constants';
 
 declare module 'next-auth' {
   interface Session {
@@ -32,6 +33,7 @@ declare module '@auth/core/jwt' {
     isActive: boolean;
     mustChangePassword: boolean;
     lastLogin?: string | null;
+    sessionId?: string;
   }
 }
 
@@ -49,7 +51,7 @@ export const authConfig = {
   // Resolve the secret explicitly so Node and Edge middleware use the same
   // value, including deployments that still configure NEXTAUTH_SECRET.
   secret: process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET,
-  session: { strategy: 'jwt' },
+  session: { strategy: 'jwt', maxAge: AUTH_CONFIG.session.maxAge },
   pages: { signIn: '/member/login', error: '/member/login' },
   providers: [],
   callbacks: {

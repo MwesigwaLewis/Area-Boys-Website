@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth, isAdmin, canEditMember } from '@/lib/auth';
-import { mediaStorage, storyStorage, memberStorage, userStorage, siteSettingsStorage, featureToggleStorage, eventStorage, songStorage, albumStorage, memoryStorage, updateStorage, updateCategoryStorage, guestbookStorage, timelineStorage } from '@/lib/storage';
+import { mediaStorage, storyStorage, memberStorage, sessionStorage, userStorage, siteSettingsStorage, featureToggleStorage, eventStorage, songStorage, albumStorage, memoryStorage, updateStorage, updateCategoryStorage, guestbookStorage, timelineStorage } from '@/lib/storage';
 import { z } from 'zod';
 import bcrypt from 'bcryptjs';
 import { ERROR_MESSAGES, SUCCESS_MESSAGES } from '@/lib/constants';
@@ -78,6 +78,19 @@ export async function GET() {
       userStorage.list(),
     ]);
 
+    const activeMemberUserIds = new Set(
+      (await Promise.all(
+        users
+          .filter((user) => user.role === 'MEMBER')
+          .map(async (user) => {
+            const sessions = await sessionStorage.listByUserId(user.id);
+            return sessions.some((memberSession) => Date.parse(memberSession.expires) > Date.now())
+              ? user.id
+              : null;
+          })
+      )).filter((userId): userId is string => userId !== null)
+    );
+
     const linkedUserIds = new Set(members.map((member: { userId: string }) => member.userId));
     const unlinkedAccounts = users
       .filter((user) => user.role === 'MEMBER' && !linkedUserIds.has(user.id))
@@ -86,11 +99,15 @@ export async function GET() {
         username: user.username,
         email: user.email,
         canUploadMemories: user.canUploadMemories !== false,
+        isSignedIn: activeMemberUserIds.has(user.id),
       }));
     
     return NextResponse.json({
       success: true,
-      data: members,
+      data: members.map((member: { userId: string }) => ({
+        ...member,
+        isSignedIn: activeMemberUserIds.has(member.userId),
+      })),
       unlinkedAccounts,
     });
   } catch (error) {

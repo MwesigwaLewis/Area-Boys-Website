@@ -31,6 +31,7 @@ export default function AdminMembersPage() {
     username: string;
     email?: string | null;
     canUploadMemories: boolean;
+    isSignedIn: boolean;
   }>>([]);
   const [isDeletingUnlinkedAccounts, setIsDeletingUnlinkedAccounts] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -49,6 +50,31 @@ export default function AdminMembersPage() {
       fetchMembers();
     }
   }, [status, session, router]);
+
+  useEffect(() => {
+    if (status !== 'authenticated' || session?.user?.role !== 'ADMIN') return;
+
+    const refreshPresence = async () => {
+      if (document.visibilityState !== 'visible') return;
+
+      try {
+        const response = await fetch('/api/members');
+        if (!response.ok) throw new Error('Failed to refresh member sign-in status');
+        const data = await response.json();
+        setMembers(data.data);
+        setUnlinkedAccounts(data.unlinkedAccounts || []);
+      } catch (error) {
+        console.error('Error refreshing member sign-in status:', error);
+      }
+    };
+
+    const intervalId = window.setInterval(() => void refreshPresence(), 30_000);
+    document.addEventListener('visibilitychange', refreshPresence);
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', refreshPresence);
+    };
+  }, [status, session?.user?.role]);
 
   const fetchMembers = async () => {
     try {
@@ -193,6 +219,8 @@ export default function AdminMembersPage() {
     (currentPage - 1) * itemsPerPage,
     currentPage * itemsPerPage
   );
+  const signedInMembers = members.filter((member) => member.isSignedIn);
+  const signedInUnlinkedAccounts = unlinkedAccounts.filter((account) => account.isSignedIn);
 
   if (status === 'loading' || isLoading) {
     return <LoadingScreen message="Loading Members..." />;
@@ -236,6 +264,48 @@ export default function AdminMembersPage() {
               </Button>
             </div>
           </div>
+
+          <section aria-labelledby="currently-signed-in-heading" className="mb-8">
+            <Card variant="glass" className="p-5">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 id="currently-signed-in-heading" className="text-xl font-semibold text-ink">
+                    Currently signed in
+                  </h2>
+                  <p className="mt-1 text-sm text-ink/55">Members with an active account session.</p>
+                </div>
+                <Badge variant="subtle" className="rotate-0">
+                  {signedInMembers.length + signedInUnlinkedAccounts.length} online
+                </Badge>
+              </div>
+              {signedInMembers.length + signedInUnlinkedAccounts.length > 0 ? (
+                <ul className="flex flex-wrap gap-3">
+                  {signedInMembers.map((member) => (
+                    <li
+                      key={member.userId}
+                      className="flex items-center gap-2 border border-ink/15 bg-paper-white/60 px-3 py-2"
+                    >
+                      <span className="h-2.5 w-2.5 rounded-full bg-green-500" aria-hidden="true" />
+                      <span className="text-sm font-medium text-ink">{member.displayName}</span>
+                      <span className="text-sm text-ink/55">@{member.user.username}</span>
+                    </li>
+                  ))}
+                  {signedInUnlinkedAccounts.map((account) => (
+                    <li
+                      key={account.id}
+                      className="flex items-center gap-2 border border-ink/15 bg-paper-white/60 px-3 py-2"
+                    >
+                      <span className="h-2.5 w-2.5 rounded-full bg-green-500" aria-hidden="true" />
+                      <span className="text-sm font-medium text-ink">@{account.username}</span>
+                      <span className="text-xs text-ink/50">No profile</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-ink/55">No members are currently signed in.</p>
+              )}
+            </Card>
+          </section>
 
           {unlinkedAccounts.length > 0 && (
             <section aria-labelledby="unlinked-accounts-heading" className="mb-8">
