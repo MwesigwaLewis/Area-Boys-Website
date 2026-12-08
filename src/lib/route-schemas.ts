@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { getYouTubeVideoId } from '@/lib/youtube';
+import { isValidUgandaPhoneNumber, normalizeUgandaPhoneNumber } from '@/lib/uganda-phone';
 
 /**
  * Schemas shared between a top-level route.ts (list/create) and its
@@ -154,8 +155,8 @@ export const UpdateMemberSchema = z.object({
   whatsappPhone: z.string()
     .trim()
     .max(30, 'WhatsApp numbers must be 30 characters or fewer.')
-    .transform((value) => value.replace(/[()\s.-]/g, '').replace(/^\+/, ''))
-    .refine((value) => value === '' || /^[1-9]\d{6,14}$/.test(value), 'Enter a WhatsApp number with its country code.')
+    .transform(normalizeUgandaPhoneNumber)
+    .refine((value) => value === '' || isValidUgandaPhoneNumber(value), 'Enter a valid Uganda phone number.')
     .optional(),
   showEmail: z.boolean().optional(),
   socialLinks: z.record(

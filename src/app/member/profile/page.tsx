@@ -7,7 +7,13 @@ import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { Card, Button, Input, Label, Textarea, Select, SelectItem, LoadingScreen, Switch } from '@/components/ui';
 import { getInitials } from '@/lib/utils';
+import { isValidUgandaPhoneNumber, normalizeUgandaPhoneNumber } from '@/lib/uganda-phone';
 import { User, Save, X } from 'lucide-react';
+
+function formatWhatsAppPhone(value: string): string {
+  const normalized = normalizeUgandaPhoneNumber(value);
+  return isValidUgandaPhoneNumber(normalized) ? `+${normalized}` : value;
+}
 
 function getSocialValue(profile: Record<string, any>, platform: 'instagram' | 'x' | 'whatsapp'): string {
   const fieldName = platform === 'instagram'
@@ -17,7 +23,7 @@ function getSocialValue(profile: Record<string, any>, platform: 'instagram' | 'x
       : 'whatsappPhone';
   const directValue = profile[fieldName];
   if (typeof directValue === 'string' && directValue) {
-    return platform === 'whatsapp' && !directValue.startsWith('+') ? `+${directValue}` : directValue;
+    return platform === 'whatsapp' ? formatWhatsAppPhone(directValue) : directValue;
   }
 
   const aliases = platform === 'instagram'
@@ -38,12 +44,12 @@ function getSocialValue(profile: Record<string, any>, platform: 'instagram' | 'x
       const phone = url.hostname.toLowerCase() === 'wa.me'
         ? url.pathname.split('/').filter(Boolean)[0]
         : url.searchParams.get('phone');
-      return phone ? `+${phone.replace(/\D/g, '')}` : '';
+      return phone ? formatWhatsAppPhone(phone) : '';
     }
     const pathSegments = url.pathname.split('/').filter(Boolean);
     return decodeURIComponent(pathSegments[pathSegments.length - 1] || '').replace(/^@/, '');
   } catch {
-    return platform === 'whatsapp' ? `+${legacyValue.replace(/\D/g, '')}` : legacyValue.replace(/^@/, '');
+    return platform === 'whatsapp' ? formatWhatsAppPhone(legacyValue) : legacyValue.replace(/^@/, '');
   }
 }
 
@@ -139,10 +145,11 @@ export default function MemberProfilePage() {
     setIsSaving(true);
 
     try {
+      const whatsappPhone = normalizeUgandaPhoneNumber(formData.whatsappPhone);
       const response = await fetch('/api/members/me', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...formData, socialLinks: getOtherSocialLinks(member) }),
+        body: JSON.stringify({ ...formData, whatsappPhone, socialLinks: getOtherSocialLinks(member) }),
       });
 
       if (!response.ok) {
@@ -152,6 +159,10 @@ export default function MemberProfilePage() {
 
       const data = await response.json();
       setMember(data.data);
+      setFormData((current) => ({
+        ...current,
+        whatsappPhone: whatsappPhone ? `+${whatsappPhone}` : '',
+      }));
       setSuccess('Profile and social settings updated successfully!');
       
       // Refresh session
@@ -374,10 +385,15 @@ export default function MemberProfilePage() {
                           type="tel"
                           value={formData.whatsappPhone}
                           onChange={handleChange}
-                          placeholder="+256 7XX XXX XXX"
+                          onBlur={(event) => {
+                            const normalized = normalizeUgandaPhoneNumber(event.currentTarget.value);
+                            if (isValidUgandaPhoneNumber(normalized)) {
+                              setFormData((current) => ({ ...current, whatsappPhone: `+${normalized}` }));
+                            }
+                          }}
+                          placeholder="07XX XXX XXX"
                           maxLength={30}
                         />
-                        <p className="text-xs text-ink/45">Include your country code; visitors can message you through WhatsApp.</p>
                       </div>
                       <div className="flex items-center justify-between gap-4 border border-ink/15 p-4">
                         <div>
