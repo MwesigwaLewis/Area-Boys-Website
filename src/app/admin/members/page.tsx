@@ -6,6 +6,7 @@ import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { Card, Button, Input, Select, SelectItem, Badge, Avatar, LoadingScreen, ProfilePhotoImage } from '@/components/ui';
 import { cn, formatDate, getInitials } from '@/lib/utils';
+import { MEMBER_PRESENCE_ADMIN_REFRESH_INTERVAL_MS } from '@/lib/member-presence';
 import { 
   Users, 
   Plus, 
@@ -34,6 +35,7 @@ export default function AdminMembersPage() {
   }>>([]);
   const [isDeletingUnlinkedAccounts, setIsDeletingUnlinkedAccounts] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [presenceLastUpdated, setPresenceLastUpdated] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [visibilityFilter, setVisibilityFilter] = useState('all');
@@ -53,21 +55,40 @@ export default function AdminMembersPage() {
   useEffect(() => {
     if (status !== 'authenticated' || session?.user?.role !== 'ADMIN') return;
 
+    let requestInFlight = false;
     const refreshPresence = async () => {
-      if (document.visibilityState !== 'visible') return;
+      if (document.visibilityState !== 'visible' || requestInFlight) return;
 
+      requestInFlight = true;
       try {
-        const response = await fetch('/api/members');
+        const response = await fetch('/api/members/presence', { cache: 'no-store' });
         if (!response.ok) throw new Error('Failed to refresh member sign-in status');
         const data = await response.json();
-        setMembers(data.data);
-        setUnlinkedAccounts(data.unlinkedAccounts || []);
+        if (!data.success || !Array.isArray(data.data?.activeUserIds)) {
+          throw new Error(data.error || 'The presence response was invalid');
+        }
+
+        const activeUserIds = new Set<string>(data.data.activeUserIds);
+        setMembers((currentMembers) => currentMembers.map((member) => {
+          const isSignedIn = activeUserIds.has(member.userId);
+          return member.isSignedIn === isSignedIn ? member : { ...member, isSignedIn };
+        }));
+        setUnlinkedAccounts((currentAccounts) => currentAccounts.map((account) => {
+          const isSignedIn = activeUserIds.has(account.id);
+          return account.isSignedIn === isSignedIn ? account : { ...account, isSignedIn };
+        }));
+        setPresenceLastUpdated(Date.now());
       } catch (error) {
         console.error('Error refreshing member sign-in status:', error);
+      } finally {
+        requestInFlight = false;
       }
     };
 
-    const intervalId = window.setInterval(() => void refreshPresence(), 30_000);
+    const intervalId = window.setInterval(
+      () => void refreshPresence(),
+      MEMBER_PRESENCE_ADMIN_REFRESH_INTERVAL_MS
+    );
     document.addEventListener('visibilitychange', refreshPresence);
     return () => {
       window.clearInterval(intervalId);
@@ -78,11 +99,12 @@ export default function AdminMembersPage() {
   const fetchMembers = async () => {
     try {
       setIsLoading(true);
-      const response = await fetch('/api/members');
+      const response = await fetch('/api/members', { cache: 'no-store' });
       if (response.ok) {
         const data = await response.json();
         setMembers(data.data);
         setUnlinkedAccounts(data.unlinkedAccounts || []);
+        setPresenceLastUpdated(Date.now());
       }
     } catch (error) {
       console.error('Error fetching members:', error);
@@ -271,7 +293,14 @@ export default function AdminMembersPage() {
                   <h2 id="currently-signed-in-heading" className="text-xl font-semibold text-ink">
                     Active now
                   </h2>
-                  <p className="mt-1 text-sm text-ink/55">Seen in the last 2 minutes.</p>
+                  <p className="mt-1 text-sm text-ink/55">
+                    Seen in the last 2 minutes. Automatically refreshes every{' '}
+                    {MEMBER_PRESENCE_ADMIN_REFRESH_INTERVAL_MS / 1000} seconds
+                    {presenceLastUpdated
+                      ? ` · updated ${new Date(presenceLastUpdated).toLocaleTimeString()}`
+                      : ''}
+                    .
+                  </p>
                 </div>
                 <Badge variant="subtle" className="rotate-0">
                   {signedInMembers.length + signedInUnlinkedAccounts.length} active

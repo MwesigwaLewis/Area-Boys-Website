@@ -20,7 +20,7 @@ export const metadata: Metadata = {
   publisher: 'The Area Boys',
   openGraph: { type: 'website', locale: 'en_US', siteName: SITE_CONFIG.name },
   twitter: { card: 'summary_large_image' },
-  robots: { index: true, follow: true, googleBot: { index: true, follow: true, 'max-video-preview': -1, 'max-image-preview': 'large', 'max-snippet': -1 } },
+  robots: { index: false, follow: false },
   icons: { icon: '/logo.png', shortcut: '/logo.png', apple: '/logo.png' },
   manifest: '/site.webmanifest',
 };
