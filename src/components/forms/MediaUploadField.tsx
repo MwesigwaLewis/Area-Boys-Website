@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { MediaPreview } from '@/components/ui';
 import { Upload, X, Music, FileText, Loader2, AlertCircle } from 'lucide-react';
-import { MEDIA_CONFIG } from '@/lib/constants';
-import { uploadAdminMedia } from '@/lib/admin-media-upload';
+import { uploadAdminMedia, uploadMemberImage } from '@/lib/admin-media-upload';
+import { prepareMemberMediaFile } from '@/lib/member-media-upload';
 
 type UploadKind = 'image' | 'audio' | 'video' | 'file' | 'media';
 
@@ -63,11 +63,6 @@ export function MediaUploadField({
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!isAdmin && file.size > MEDIA_CONFIG.maxFileSize) {
-      setError('Member uploads are limited to 10 MB per file. Choose a smaller file and try again.');
-      e.target.value = '';
-      return;
-    }
 
     setError(null);
     setNotice(null);
@@ -91,22 +86,42 @@ export function MediaUploadField({
         }
         if (media.reused) setNotice('An identical file already exists; the existing media item was reused.');
       } else {
-        const formData = new FormData();
-        formData.append('file', file);
-        formData.append('isPublic', 'true');
-
-        const res = await fetch('/api/media', { method: 'POST', body: formData });
-        const data = await res.json().catch(() => null);
-        if (!res.ok || !data.success) {
-          throw new Error(data?.error || `The upload request failed (${res.status}). Please retry with a smaller file.`);
+        const uploadFile = await prepareMemberMediaFile(file, () => {
+          setUploadStatus('Compressing image...');
+        });
+        if (!uploadFile) {
+          setNotice('Compression canceled. Choose a smaller image or select a different file.');
+          return;
         }
 
-        const selectedMediaType = data.data.mediaType || file.type;
-        onChange(data.data.id, data.data.url, selectedMediaType);
-        if (file.type.startsWith('image/') || file.type.startsWith('video/')) {
-          setPreviewUrl(data.data.url);
+        if (uploadFile.type.startsWith('image/')) {
+          const media = await uploadMemberImage(uploadFile, {
+            altText: uploadFile.name,
+            isPublic: true,
+            onStatus: (status) => {
+              setUploadStatus(status === 'checking' ? 'Checking for duplicates...' : 'Uploading...');
+            },
+          });
+          onChange(media.id, media.url, media.mediaType);
+          setPreviewUrl(media.url);
+          if (media.reused) setNotice('An identical file already exists; the existing media item was reused.');
+          else if (uploadFile !== file) setNotice('Compressed image uploaded successfully.');
+        } else {
+          const formData = new FormData();
+          formData.append('file', uploadFile);
+          formData.append('isPublic', 'true');
+
+          const res = await fetch('/api/media', { method: 'POST', body: formData });
+          const data = await res.json().catch(() => null);
+          if (!res.ok || !data.success) {
+            throw new Error(data?.error || `The upload request failed (${res.status}). Please retry with a smaller file.`);
+          }
+
+          const selectedMediaType = data.data.mediaType || uploadFile.type;
+          onChange(data.data.id, data.data.url, selectedMediaType);
+          if (uploadFile.type.startsWith('video/')) setPreviewUrl(data.data.url);
+          if (data.reused) setNotice('Loaded.');
         }
-        if (data.reused) setNotice('Loaded.');
       }
     } catch (err) {
       setError(
@@ -199,7 +214,7 @@ export function MediaUploadField({
         <p className="text-ink/45 text-xs">
           {isAdmin
             ? 'Large administrator uploads go directly to cloud storage; provider limits still apply.'
-            : 'Member uploads are limited to 10 MB per file.'}
+            : 'Member images can be up to 15 MB. Larger images can be compressed before upload; audio and video are limited to 10 MB.'}
         </p>
       )}
     </div>

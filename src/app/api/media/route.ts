@@ -151,10 +151,18 @@ export async function POST(request: NextRequest) {
       );
     }
     
-    // Validate file size
-    if (session.user.role !== 'ADMIN' && file.size > MEDIA_CONFIG.maxFileSize) {
+    // Validate image uploads separately; audio and video retain their existing limit.
+    const memberFileSizeLimit = file.type.startsWith('image/')
+      ? MEDIA_CONFIG.maxMemberImageSize
+      : MEDIA_CONFIG.maxFileSize;
+    if (session.user.role !== 'ADMIN' && file.size > memberFileSizeLimit) {
       return NextResponse.json(
-        { success: false, error: 'You have a 10MB upper limit per upload. Choose a smaller file and try again.' },
+        {
+          success: false,
+          error: file.type.startsWith('image/')
+            ? 'Member image uploads are limited to 15 MB. Compress this image or choose a smaller one.'
+            : 'Member audio and video uploads are limited to 10 MB per file.',
+        },
         { status: 400 }
       );
     }
@@ -254,7 +262,7 @@ export async function POST(request: NextRequest) {
         error: error instanceof MediaVerificationError
           ? error.message
           : isIncompleteFormData
-            ? 'The upload request was incomplete. Member files must be 10 MB or smaller; please choose a smaller file and retry.'
+            ? 'The upload request was incomplete. Check the file size and try again.'
             : error instanceof BlobError
               ? `Cloud storage rejected the upload: ${error.message}`
               : 'The file could not be saved to cloud storage or the media library. Please retry; contact an administrator if it continues.',

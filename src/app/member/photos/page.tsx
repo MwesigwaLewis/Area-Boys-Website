@@ -7,7 +7,8 @@ import { useRouter } from 'next/navigation';
 import { Card, Button, LoadingScreen } from '@/components/ui';
 import { ImagePositionPicker } from '@/components/forms/ImagePositionPicker';
 import { formatFileSize, getInitials } from '@/lib/utils';
-import { MEDIA_CONFIG } from '@/lib/constants';
+import { prepareMemberMediaFile } from '@/lib/member-media-upload';
+import { uploadMemberImage } from '@/lib/admin-media-upload';
 import { Upload, Camera, Trash2, X, AlertCircle, User, Image as ImageIcon } from 'lucide-react';
 
 export default function MemberPhotosPage() {
@@ -58,36 +59,31 @@ export default function MemberPhotosPage() {
     setIsUploading(true);
 
     let uploadedCount = 0;
+    let compressedCount = 0;
     const uploadErrors: string[] = [];
     try {
       for (const file of Array.from(files)) {
-        if (file.size > MEDIA_CONFIG.maxFileSize) {
-          uploadErrors.push(`${file.name}: member uploads are limited to 10 MB per file.`);
-          continue;
-        }
-
         if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
           uploadErrors.push(`${file.name}: use a JPEG, PNG, WebP, or GIF image.`);
           continue;
         }
 
         try {
-          const formData = new FormData();
-          formData.append('file', file);
-          formData.append('relatedTo', 'MemberProfile');
-          formData.append('relatedId', member?.id || '');
-          formData.append('altText', `Photo of ${member?.displayName || session?.user?.username}`);
-          formData.append('isPublic', member?.isPublic?.toString() || 'true');
-
-          const response = await fetch('/api/media', {
-            method: 'POST',
-            body: formData,
-          });
-          const data = await response.json().catch(() => null);
-          if (!response.ok || !data.success) {
-            throw new Error(data?.error || `The upload request failed (${response.status}). Please retry with a smaller file.`);
+          const uploadFile = await prepareMemberMediaFile(file);
+          if (!uploadFile) {
+            uploadErrors.push(`${file.name}: compression was canceled; choose a smaller image or select a different file.`);
+            continue;
           }
+
+          await uploadMemberImage(uploadFile, {
+            altText: `Photo of ${member?.displayName || session?.user?.username}`,
+            isPublic: member?.isPublic ?? true,
+            ...(member?.id
+              ? { relatedTo: 'MemberProfile', relatedId: member.id }
+              : {}),
+          });
           uploadedCount += 1;
+          if (uploadFile !== file) compressedCount += 1;
         } catch (uploadError) {
           const message = uploadError instanceof TypeError && /fetch/i.test(uploadError.message)
             ? 'Could not reach the upload service. Check your connection and retry.'
@@ -102,7 +98,9 @@ export default function MemberPhotosPage() {
 
       if (uploadedCount > 0) {
         await fetchMemberData();
-        setSuccess(`${uploadedCount} photo(s) uploaded successfully.`);
+        setSuccess(
+          `${uploadedCount} photo(s) uploaded successfully${compressedCount ? ` (${compressedCount} compressed).` : '.'}`
+        );
       }
       if (uploadErrors.length > 0) {
         setError(uploadErrors.join(' '));

@@ -30,6 +30,7 @@ export const AUTH_CONFIG = {
 export const MEDIA_CONFIG = {
   uploadDir: './public/uploads',
   maxFileSize: 10 * 1024 * 1024, // 10MB
+  maxMemberImageSize: 15 * 1024 * 1024,
   allowedImageTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
   allowedAudioTypes: ['audio/mpeg', 'audio/wav', 'audio/ogg'],
   allowedVideoTypes: ['video/mp4', 'video/webm'],

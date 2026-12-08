@@ -271,7 +271,7 @@ export default function AdminMembersPage() {
                   <h2 id="currently-signed-in-heading" className="text-xl font-semibold text-ink">
                     Active now
                   </h2>
-                  <p className="mt-1 text-sm text-ink/55">Seen in the last 5 minutes.</p>
+                  <p className="mt-1 text-sm text-ink/55">Seen in the last 2 minutes.</p>
                 </div>
                 <Badge variant="subtle" className="rotate-0">
                   {signedInMembers.length + signedInUnlinkedAccounts.length} active

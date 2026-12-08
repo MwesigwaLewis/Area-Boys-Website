@@ -3,11 +3,14 @@
 import { put } from '@vercel/blob/client';
 import { sha256 } from '@noble/hashes/sha2';
 import { bytesToHex } from '@noble/hashes/utils';
+import { MEDIA_CONFIG } from '@/lib/constants';
 
-interface AdminMediaUploadOptions {
+interface MediaUploadOptions {
   altText?: string;
   isPublic?: boolean;
   onStatus?: (status: 'checking' | 'uploading') => void;
+  relatedTo?: 'MemberProfile';
+  relatedId?: string;
 }
 
 interface RegisteredMedia {
@@ -53,13 +56,14 @@ async function readApiResult<T>(response: Response): Promise<ApiResult<T>> {
   }
 }
 
-export async function uploadAdminMedia(
+async function uploadMedia(
   file: File,
-  options: AdminMediaUploadOptions = {}
+  options: MediaUploadOptions,
+  audience: 'ADMIN' | 'MEMBER'
 ): Promise<RegisteredMedia> {
   options.onStatus?.('checking');
 
-  if (file.size <= serverUploadThreshold) {
+  if (audience === 'ADMIN' && file.size <= serverUploadThreshold) {
     const formData = new FormData();
     formData.append('file', file);
     formData.append('altText', options.altText || file.name);
@@ -93,6 +97,8 @@ export async function uploadAdminMedia(
     size: file.size,
     altText: options.altText || filename,
     isPublic: options.isPublic ?? true,
+    relatedTo: options.relatedTo,
+    relatedId: options.relatedId,
   });
 
   let tokenResponse: Response;
@@ -156,6 +162,8 @@ export async function uploadAdminMedia(
         contentHash,
         url: blob.url,
         pathname: blob.pathname,
+        relatedTo: options.relatedTo,
+        relatedId: options.relatedId,
       }),
     });
   } catch {
@@ -166,5 +174,29 @@ export async function uploadAdminMedia(
     throw new Error(registerResult.error || `The upload completed but could not be added to the media library (${registerResponse.status}).`);
   }
 
-  return registerResult.data;
+  return { ...registerResult.data, reused: registerResult.reused };
+}
+
+export async function uploadAdminMedia(
+  file: File,
+  options: MediaUploadOptions = {}
+): Promise<RegisteredMedia> {
+  return uploadMedia(file, options, 'ADMIN');
+}
+
+export async function uploadMemberImage(
+  file: File,
+  options: MediaUploadOptions = {}
+): Promise<RegisteredMedia> {
+  if (!file.type.startsWith('image/')) {
+    throw new Error('Only images can use direct member uploads.');
+  }
+  if (file.size > MEDIA_CONFIG.maxMemberImageSize) {
+    throw new Error('Member image uploads are limited to 15 MB. Compress this image or choose a smaller one.');
+  }
+  if (Boolean(options.relatedTo) !== Boolean(options.relatedId)) {
+    throw new Error('The member profile reference is incomplete.');
+  }
+
+  return uploadMedia(file, options, 'MEMBER');
 }

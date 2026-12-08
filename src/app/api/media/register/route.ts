@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { head } from '@vercel/blob';
+import { del, head } from '@vercel/blob';
 import { auth } from '@/lib/auth';
-import { mediaStorage } from '@/lib/storage';
+import { mediaStorage, memberStorage } from '@/lib/storage';
+import { findExistingMediaByHash } from '@/lib/media-deduplication';
 import storage from '@/lib/db-helpers';
 import { z } from 'zod';
 import { MEDIA_CONFIG } from '@/lib/constants';
+import { createHash } from 'crypto';
 
 const allowedContentTypes = [
   ...MEDIA_CONFIG.allowedImageTypes,
@@ -21,7 +23,12 @@ const RegisterMediaSchema = z.object({
   isPublic: z.boolean().default(true),
   url: z.string().url(),
   pathname: z.string().min(1),
-});
+  relatedTo: z.literal('MemberProfile').optional(),
+  relatedId: z.string().min(1).optional(),
+}).refine(
+  (metadata) => Boolean(metadata.relatedTo) === Boolean(metadata.relatedId),
+  'The member profile reference is incomplete.'
+);
 
 function getMediaPath(mimeType: string): string {
   if (mimeType.startsWith('image/')) return 'media/images';
@@ -40,9 +47,12 @@ function getMediaType(mimeType: string): 'IMAGE' | 'AUDIO' | 'VIDEO' | 'DOCUMENT
 export async function POST(request: NextRequest) {
   try {
     const session = await auth();
-    if (session?.user?.role !== 'ADMIN') {
+    const user = session?.user;
+    const isAdmin = user?.role === 'ADMIN';
+    const isMember = user?.role === 'MEMBER';
+    if (!isAdmin && !isMember) {
       return NextResponse.json(
-        { success: false, error: 'Administrator access is required to register this upload.' },
+        { success: false, error: 'Sign in with a member account to register an image upload.' },
         { status: 403 }
       );
     }
@@ -79,6 +89,24 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (isMember) {
+      if (!data.mimeType.startsWith('image/') || blob.size > MEDIA_CONFIG.maxMemberImageSize) {
+        return NextResponse.json(
+          { success: false, error: 'Member image uploads are limited to 15 MB.' },
+          { status: 413 }
+        );
+      }
+      if (data.relatedTo === 'MemberProfile' && data.relatedId) {
+        const member = await memberStorage.findById(data.relatedId);
+        if (!member || member.userId !== user?.id) {
+          return NextResponse.json(
+            { success: false, error: 'You can only upload photos for your own member profile.' },
+            { status: 403 }
+          );
+        }
+      }
+    }
+
     const existing = await mediaStorage.findById(data.id);
     if (existing) {
       if (existing.url !== blob.url) {
@@ -87,7 +115,41 @@ export async function POST(request: NextRequest) {
           { status: 409 }
         );
       }
+      if (data.relatedTo && data.relatedId) {
+        const linkedMedia = await mediaStorage.addReference(existing.id, data.relatedTo, data.relatedId);
+        if (!linkedMedia) {
+          throw new Error('The uploaded file exists but could not be linked to the requested profile.');
+        }
+        return NextResponse.json({ success: true, data: linkedMedia });
+      }
       return NextResponse.json({ success: true, data: existing });
+    }
+
+    let contentHash = data.contentHash;
+    if (isMember) {
+      const response = await fetch(data.url, { cache: 'no-store' });
+      if (!response.ok) {
+        throw new Error(`Could not verify the uploaded image in cloud storage (${response.status}).`);
+      }
+      const imageBuffer = Buffer.from(await response.arrayBuffer());
+      contentHash = createHash('sha256').update(imageBuffer).digest('hex');
+
+      const duplicate = await findExistingMediaByHash(contentHash, blob.size);
+      if (duplicate) {
+        const linkedMedia = data.relatedTo && data.relatedId
+          ? await mediaStorage.addReference(duplicate.id, data.relatedTo, data.relatedId)
+          : duplicate;
+        if (!linkedMedia) {
+          throw new Error('The existing image could not be linked to the requested profile.');
+        }
+        await del(data.url);
+        return NextResponse.json({
+          success: true,
+          data: linkedMedia,
+          reused: true,
+          message: 'An identical file already exists; the existing media item was reused.',
+        });
+      }
     }
 
     const media = await storage.media.create({
@@ -99,11 +161,13 @@ export async function POST(request: NextRequest) {
         mediaType: getMediaType(blob.contentType || data.mimeType),
         mimeType: blob.contentType || data.mimeType,
         size: blob.size,
-        contentHash: data.contentHash,
+        contentHash,
         url: blob.url,
         path: blob.pathname,
         isPublic: data.isPublic,
         isFeatured: false,
+        relatedTo: data.relatedTo,
+        relatedId: data.relatedId,
       },
     });
 

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { generateClientTokenFromReadWriteToken } from '@vercel/blob/client';
 import { auth } from '@/lib/auth';
 import { MEDIA_CONFIG } from '@/lib/constants';
+import { memberStorage } from '@/lib/storage';
 import { findExistingMediaByHash } from '@/lib/media-deduplication';
 import { z } from 'zod';
 
@@ -19,7 +20,12 @@ const ClientUploadMetadataSchema = z.object({
   isPublic: z.boolean().default(true),
   contentHash: z.string().regex(/^[a-f0-9]{64}$/i),
   size: z.number().int().nonnegative(),
-});
+  relatedTo: z.literal('MemberProfile').optional(),
+  relatedId: z.string().min(1).optional(),
+}).refine(
+  (metadata) => Boolean(metadata.relatedTo) === Boolean(metadata.relatedId),
+  'The member profile reference is incomplete.'
+);
 
 const UploadTokenRequestSchema = z.object({
   type: z.literal('blob.generate-client-token'),
@@ -39,9 +45,12 @@ function getMediaPath(mimeType: string): string {
 export async function POST(request: NextRequest) {
   try {
     const session = await auth();
-    if (session?.user?.role !== 'ADMIN') {
+    const user = session?.user;
+    const isAdmin = user?.role === 'ADMIN';
+    const isMember = user?.role === 'MEMBER';
+    if (!isAdmin && !isMember) {
       return NextResponse.json(
-        { success: false, error: 'Administrator access is required for large uploads.' },
+        { success: false, error: 'Sign in with a member account to upload an image.' },
         { status: 403 }
       );
     }
@@ -58,14 +67,40 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const existingMedia = await findExistingMediaByHash(metadata.contentHash, metadata.size);
-    if (existingMedia) {
-      return NextResponse.json({
-        success: true,
-        data: { media: existingMedia },
-        reused: true,
-        message: 'An identical file already exists; the existing media item was reused.',
-      });
+    if (isMember) {
+      if (!metadata.mimeType.startsWith('image/')) {
+        return NextResponse.json(
+          { success: false, error: 'Members can use direct uploads for images only.' },
+          { status: 400 }
+        );
+      }
+      if (metadata.size > MEDIA_CONFIG.maxMemberImageSize) {
+        return NextResponse.json(
+          { success: false, error: 'Member image uploads are limited to 15 MB.' },
+          { status: 413 }
+        );
+      }
+      if (metadata.relatedTo === 'MemberProfile' && metadata.relatedId) {
+        const member = await memberStorage.findById(metadata.relatedId);
+        if (!member || member.userId !== user?.id) {
+          return NextResponse.json(
+            { success: false, error: 'You can only upload photos for your own member profile.' },
+            { status: 403 }
+          );
+        }
+      }
+    }
+
+    if (isAdmin) {
+      const existingMedia = await findExistingMediaByHash(metadata.contentHash, metadata.size);
+      if (existingMedia) {
+        return NextResponse.json({
+          success: true,
+          data: { media: existingMedia },
+          reused: true,
+          message: 'An identical file already exists; the existing media item was reused.',
+        });
+      }
     }
 
     const clientToken = await generateClientTokenFromReadWriteToken({
@@ -73,7 +108,7 @@ export async function POST(request: NextRequest) {
       allowedContentTypes: [metadata.mimeType],
       addRandomSuffix: false,
       validUntil: Date.now() + 6 * 60 * 60 * 1000,
-      // Intentionally omit maximumSizeInBytes for admin-only large uploads.
+      ...(isMember ? { maximumSizeInBytes: MEDIA_CONFIG.maxMemberImageSize } : {}),
     });
 
     return NextResponse.json({ success: true, data: { clientToken } });
