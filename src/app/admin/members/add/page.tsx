@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { Card, Button, Input, Label, Textarea, Select, SelectItem, Checkbox, Badge, PasswordInput, LoadingScreen } from '@/components/ui';
-import { MediaUploadField } from '@/components/forms';
+import { ProfilePhotoUploadField } from '@/components/forms';
 import { ArrowLeft, Save, X, User, Camera, AlertCircle } from 'lucide-react';
 
 const TEMP_PASSWORD_CHARACTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -31,6 +31,7 @@ export default function AdminAddMemberPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [profilePhotoPreviewUrl, setProfilePhotoPreviewUrl] = useState<string>();
 
   // Form state
   const [formData, setFormData] = useState({
@@ -47,6 +48,8 @@ export default function AdminAddMemberPage() {
     isPublic: true,
     status: 'ACTIVE',
     profilePhotoId: '',
+    profilePhotoPositionX: 50,
+    profilePhotoPositionY: 50,
   });
 
   // Check authentication
@@ -132,7 +135,10 @@ export default function AdminAddMemberPage() {
         isPublic: true,
         status: 'ACTIVE',
         profilePhotoId: '',
+        profilePhotoPositionX: 50,
+        profilePhotoPositionY: 50,
       });
+      setProfilePhotoPreviewUrl(undefined);
 
       // Redirect to members list
       setTimeout(() => {
@@ -162,12 +168,23 @@ export default function AdminAddMemberPage() {
               <Card variant="glass" className="p-6 sticky top-24">
                 <div className="text-center">
                   <div className="flex justify-center mb-4">
-                    <MediaUploadField
-                      label="Profile Photo"
+                    <ProfilePhotoUploadField
                       value={formData.profilePhotoId}
-                      onChange={(id) => setFormData((prev) => ({ ...prev, profilePhotoId: id }))}
-                      accept="image/*"
-                      kind="image"
+                      previewUrl={profilePhotoPreviewUrl}
+                      positionX={formData.profilePhotoPositionX}
+                      positionY={formData.profilePhotoPositionY}
+                      onMediaChange={(profilePhotoId, url) => {
+                        setFormData((prev) => ({
+                          ...prev,
+                          profilePhotoId,
+                          profilePhotoPositionX: 50,
+                          profilePhotoPositionY: 50,
+                        }));
+                        setProfilePhotoPreviewUrl(url);
+                      }}
+                      onPositionChange={(profilePhotoPositionX, profilePhotoPositionY) => {
+                        setFormData((prev) => ({ ...prev, profilePhotoPositionX, profilePhotoPositionY }));
+                      }}
                     />
                   </div>
                   <h2 className="text-xl font-bold text-ink mb-2">Add New Member</h2>

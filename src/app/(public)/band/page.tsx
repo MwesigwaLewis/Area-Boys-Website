@@ -60,6 +60,8 @@ async function BandPageContent() {
         role: m.role || undefined,
         currentSchool: m.currentSchool || undefined,
         biography: m.biography || undefined,
+        profilePhotoPositionX: m.profilePhotoPositionX,
+        profilePhotoPositionY: m.profilePhotoPositionY,
         profilePhoto: m.profilePhoto || undefined,
         socialMedia: m.socialMedia || undefined,
         publicEmail: featureFlags.social_links && m.showEmail === true ? m.user?.email || undefined : undefined,

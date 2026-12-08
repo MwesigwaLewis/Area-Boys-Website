@@ -182,4 +182,6 @@ export const UpdateMemberSchema = z.object({
   isPublic: z.boolean().optional(),
   status: z.enum(['ACTIVE', 'INACTIVE', 'PENDING', 'SUSPENDED']).optional(),
   profilePhotoId: z.string().optional(),
+  profilePhotoPositionX: z.number().min(0).max(100).optional(),
+  profilePhotoPositionY: z.number().min(0).max(100).optional(),
 });

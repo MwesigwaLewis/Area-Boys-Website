@@ -34,6 +34,7 @@ export type { SwitchProps } from './switch';
 
 export { MediaPreview } from './MediaPreview';
 export type { PreviewableMedia } from './MediaPreview';
+export { ProfilePhotoImage } from './ProfilePhotoImage';
 export { MediaEngagementBar } from './MediaEngagementBar';
 export { YouTubePlayer } from './YouTubePlayer';
 

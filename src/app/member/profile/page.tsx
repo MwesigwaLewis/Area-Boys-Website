@@ -2,10 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
-import { Card, Button, Input, Label, Textarea, Select, SelectItem, LoadingScreen, Switch } from '@/components/ui';
+import { Card, Button, Input, Label, Textarea, Select, SelectItem, LoadingScreen, Switch, ProfilePhotoImage } from '@/components/ui';
 import { getInitials } from '@/lib/utils';
 import { isValidUgandaPhoneNumber, normalizeUgandaPhoneNumber } from '@/lib/uganda-phone';
 import { User, Save, X } from 'lucide-react';
@@ -218,12 +217,12 @@ export default function MemberProfilePage() {
               <div className="flex items-center gap-4">
                 <div className="relative h-16 w-16 shrink-0 overflow-hidden border-2 border-ink bg-paper-white">
                   {member.profilePhoto?.url ? (
-                    <Image
+                    <ProfilePhotoImage
                       src={member.profilePhoto.url}
                       alt={member.profilePhoto.altText || member.displayName}
-                      fill
+                      positionX={member.profilePhotoPositionX}
+                      positionY={member.profilePhotoPositionY}
                       sizes="64px"
-                      className="object-cover"
                     />
                   ) : (
                     <div className="flex h-full w-full items-center justify-center bg-uniform-light">

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { Button, Card, Badge, MediaEngagementBar, MediaPreview } from '@/components/ui';
+import { Button, Card, Badge, MediaEngagementBar, MediaPreview, ProfilePhotoImage } from '@/components/ui';
 import { formatDate, truncate } from '@/lib/utils';
 import { Music, Image as ImageIcon, Calendar, Users, MapPin, Play } from 'lucide-react';
 
@@ -33,6 +33,8 @@ interface FeaturedContentProps {
     displayName: string;
     slug: string;
     instrument?: string | null;
+    profilePhotoPositionX?: number | null;
+    profilePhotoPositionY?: number | null;
     profilePhoto?: { url?: string; altText?: string } | null;
   }>;
   events?: Array<{
@@ -158,7 +160,12 @@ export default function FeaturedContent({ featureFlags, songs = [], memories = [
                 <RegisterRow key={member.id} no={i + 1} href={`/band/${member.slug}`}>
                   <div className="relative w-12 h-12 shrink-0 overflow-hidden rounded-full border border-ink/20">
                     {member.profilePhoto?.url ? (
-                      <Image src={member.profilePhoto.url} alt={member.profilePhoto.altText || member.displayName} fill className="object-cover" />
+                      <ProfilePhotoImage
+                        src={member.profilePhoto.url}
+                        alt={member.profilePhoto.altText || member.displayName}
+                        positionX={member.profilePhotoPositionX}
+                        positionY={member.profilePhotoPositionY}
+                      />
                     ) : (
                       <div className="w-full h-full bg-uniform-light flex items-center justify-center">
                         <Users className="w-5 h-5 text-uniform" />

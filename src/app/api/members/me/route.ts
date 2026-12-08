@@ -78,6 +78,15 @@ export async function PUT(request: NextRequest) {
     
     const body = await request.json();
     const validatedData = UpdateMemberSchema.parse(body);
+    const updateData = { ...validatedData };
+    if (
+      validatedData.profilePhotoId !== undefined &&
+      validatedData.profilePhotoId !== member.profilePhotoId &&
+      (validatedData.profilePhotoPositionX === undefined || validatedData.profilePhotoPositionY === undefined)
+    ) {
+      updateData.profilePhotoPositionX = 50;
+      updateData.profilePhotoPositionY = 50;
+    }
 
     if (validatedData.showEmail === true) {
       const user = await userStorage.findById(session.user.id);
@@ -107,7 +116,7 @@ export async function PUT(request: NextRequest) {
     const updatedMember = await storage.memberProfile.update({
       where: { id: member.id },
       data: {
-        ...validatedData,
+        ...updateData,
         updatedAt: new Date(),
       },
       include: {

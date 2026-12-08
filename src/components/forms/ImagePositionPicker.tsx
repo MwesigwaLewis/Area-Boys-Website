@@ -9,6 +9,8 @@ interface ImagePositionPickerProps {
   y: number;
   alt: string;
   onChange: (x: number, y: number) => void;
+  aspectRatio?: number;
+  previewCaption?: string;
 }
 
 interface DragState {
@@ -23,7 +25,15 @@ interface DragState {
 
 const clampPosition = (value: number) => Math.round(Math.min(100, Math.max(0, value)));
 
-export function ImagePositionPicker({ src, x, y, alt, onChange }: ImagePositionPickerProps) {
+export function ImagePositionPicker({
+  src,
+  x,
+  y,
+  alt,
+  onChange,
+  aspectRatio = 2.5,
+  previewCaption = 'Memory title',
+}: ImagePositionPickerProps) {
   const frameRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragState | null>(null);
   const [dimensions, setDimensions] = useState<{ width: number; height: number } | null>(null);
@@ -107,7 +117,8 @@ export function ImagePositionPicker({ src, x, y, alt, onChange }: ImagePositionP
         onPointerCancel={stopDrag}
         onLostPointerCapture={stopDrag}
         onKeyDown={nudgeWithKeyboard}
-        className="relative aspect-[2.5/1] w-full touch-none select-none overflow-hidden border-2 border-ink bg-paper-white cursor-grab active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ballpoint"
+        style={{ aspectRatio }}
+        className="relative w-full touch-none select-none overflow-hidden border-2 border-ink bg-paper-white cursor-grab active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ballpoint"
       >
         <Image
           src={src}
@@ -125,11 +136,13 @@ export function ImagePositionPicker({ src, x, y, alt, onChange }: ImagePositionP
           sizes="(max-width: 768px) 100vw, 700px"
         />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink/80 via-transparent to-transparent" />
-        <p className="pointer-events-none absolute bottom-3 left-4 text-sm font-display uppercase text-paper-white">
-          Memory title
-        </p>
+        {previewCaption && (
+          <p className="pointer-events-none absolute bottom-3 left-4 text-sm font-display uppercase text-paper-white">
+            {previewCaption}
+          </p>
+        )}
       </div>
-      <p className="text-xs text-ink/45">Drag the photo until the subject sits where you want in the frame.</p>
+      <p className="text-xs text-ink/45">Drag the photo until the subject sits where you want in the frame. Use arrow keys for fine adjustments.</p>
     </div>
   );
 }

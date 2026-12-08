@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { Card, Button, Checkbox, Input, Label, PasswordInput, Textarea, Select, SelectItem, Badge, LoadingScreen } from '@/components/ui';
-import { MediaUploadField } from '@/components/forms';
+import { ProfilePhotoUploadField } from '@/components/forms';
 import { ArrowLeft, Save, X, User, AlertCircle } from 'lucide-react';
 
 export default function AdminEditMemberPage({ params }: { params: Promise<{ id: string }> }) {
@@ -19,6 +19,7 @@ export default function AdminEditMemberPage({ params }: { params: Promise<{ id: 
   const [success, setSuccess] = useState<string | null>(null);
   const [resetPassword, setResetPassword] = useState('');
   const [isResettingPassword, setIsResettingPassword] = useState(false);
+  const [profilePhotoPreviewUrl, setProfilePhotoPreviewUrl] = useState<string>();
 
   // Form state
   const [formData, setFormData] = useState({
@@ -32,6 +33,8 @@ export default function AdminEditMemberPage({ params }: { params: Promise<{ id: 
     isPublic: true,
     status: 'ACTIVE',
     profilePhotoId: '',
+    profilePhotoPositionX: 50,
+    profilePhotoPositionY: 50,
     canUploadMemories: true,
   });
 
@@ -52,6 +55,7 @@ export default function AdminEditMemberPage({ params }: { params: Promise<{ id: 
       if (response.ok) {
         const data = await response.json();
         setMember(data.data);
+        setProfilePhotoPreviewUrl(data.data.profilePhoto?.url);
         setFormData({
           displayName: data.data.displayName || '',
           slug: data.data.slug || '',
@@ -63,6 +67,8 @@ export default function AdminEditMemberPage({ params }: { params: Promise<{ id: 
           isPublic: data.data.isPublic || true,
           status: data.data.status || 'ACTIVE',
           profilePhotoId: data.data.profilePhotoId || '',
+          profilePhotoPositionX: data.data.profilePhotoPositionX ?? 50,
+          profilePhotoPositionY: data.data.profilePhotoPositionY ?? 50,
           canUploadMemories: data.data.user?.canUploadMemories !== false,
         });
       } else {
@@ -199,13 +205,23 @@ export default function AdminEditMemberPage({ params }: { params: Promise<{ id: 
               <Card variant="glass" className="p-6 sticky top-24">
                 <div className="text-center">
                   <div className="flex justify-center mb-4">
-                    <MediaUploadField
-                      label="Profile Photo"
+                    <ProfilePhotoUploadField
                       value={formData.profilePhotoId}
-                      previewUrl={member.profilePhoto?.url}
-                      onChange={(id) => setFormData((prev) => ({ ...prev, profilePhotoId: id }))}
-                      accept="image/*"
-                      kind="image"
+                      previewUrl={profilePhotoPreviewUrl}
+                      positionX={formData.profilePhotoPositionX}
+                      positionY={formData.profilePhotoPositionY}
+                      onMediaChange={(profilePhotoId, url) => {
+                        setFormData((prev) => ({
+                          ...prev,
+                          profilePhotoId,
+                          profilePhotoPositionX: 50,
+                          profilePhotoPositionY: 50,
+                        }));
+                        setProfilePhotoPreviewUrl(url);
+                      }}
+                      onPositionChange={(profilePhotoPositionX, profilePhotoPositionY) => {
+                        setFormData((prev) => ({ ...prev, profilePhotoPositionX, profilePhotoPositionY }));
+                      }}
                     />
                   </div>
                   <h2 className="text-xl font-bold text-ink">{member.displayName}</h2>

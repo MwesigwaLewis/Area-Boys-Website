@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Button, Card, LoadingScreen } from '@/components/ui';
+import { Button, Card, LoadingScreen, ProfilePhotoImage } from '@/components/ui';
 import InstrumentIcon, { parseInstrumentList } from '@/components/InstrumentIcon';
 import { cn, formatDate, getInitials } from '@/lib/utils';
 import { Music, School, Calendar, ArrowLeft, Users, MapPin, Mail } from 'lucide-react';
@@ -81,10 +81,11 @@ async function MemberProfilePageContent({ slug }: { slug: string }) {
               <div className="relative w-64 md:w-full max-w-xs mx-auto md:mx-0">
                 <div className="relative w-full aspect-square border-2 border-ink overflow-hidden -rotate-1 bg-paper-white">
                   {member.profilePhoto?.url ? (
-                    <Image
+                    <ProfilePhotoImage
                       src={member.profilePhoto.url}
                       alt={member.profilePhoto.altText || member.displayName}
-                      fill
+                      positionX={member.profilePhotoPositionX}
+                      positionY={member.profilePhotoPositionY}
                       className="object-cover grayscale-[20%]"
                       priority
                     />

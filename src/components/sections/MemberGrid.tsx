@@ -1,8 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import Image from 'next/image';
-import { Card, Badge } from '@/components/ui';
+import { Card, Badge, ProfilePhotoImage } from '@/components/ui';
 import InstrumentIcon, { parseInstrumentList } from '@/components/InstrumentIcon';
 import SocialLinkIcon from '@/components/SocialLinkIcon';
 import { cn, getInitials, truncate } from '@/lib/utils';
@@ -16,6 +15,8 @@ interface Member {
   role?: string | null;
   currentSchool?: string | null;
   biography?: string | null;
+  profilePhotoPositionX?: number | null;
+  profilePhotoPositionY?: number | null;
   profilePhoto?: { url?: string; altText?: string } | null;
   socialMedia?: Array<{ platform: string; url: string }>;
   publicEmail?: string;
@@ -81,10 +82,11 @@ export default function MemberGrid({
                   {/* Photo, pinned like an ID photo */}
                   <div className="relative mb-4 h-56 w-full overflow-hidden border-2 border-ink">
                     {member.profilePhoto?.url ? (
-                      <Image
+                      <ProfilePhotoImage
                         src={member.profilePhoto.url}
                         alt={member.profilePhoto.altText || member.displayName}
-                        fill
+                        positionX={member.profilePhotoPositionX}
+                        positionY={member.profilePhotoPositionY}
                         className="object-cover grayscale-[35%] group-hover:grayscale-0 transition-all duration-300"
                       />
                     ) : (

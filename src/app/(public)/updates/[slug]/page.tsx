@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Button, Card, Badge, LoadingScreen } from '@/components/ui';
+import { Button, Card, Badge, LoadingScreen, ProfilePhotoImage } from '@/components/ui';
 import { cn, formatDate } from '@/lib/utils';
 import { ArrowLeft, Calendar, User } from 'lucide-react';
 import { getPublicSiteConfig } from '@/lib/public-site-config';
@@ -78,7 +78,12 @@ async function UpdatePageContent({ slug }: { slug: string }) {
                 <Link href={`/band/${update.author.slug}`} className="flex items-center gap-2 text-ink/70 text-sm hover:text-stamp transition-colors">
                   <div className="relative w-7 h-7 rounded-full overflow-hidden border border-ink/20">
                     {update.author.profilePhoto?.url ? (
-                      <Image src={update.author.profilePhoto.url} alt={update.author.profilePhoto.altText || update.author.displayName} fill className="object-cover" />
+                      <ProfilePhotoImage
+                        src={update.author.profilePhoto.url}
+                        alt={update.author.profilePhoto.altText || update.author.displayName}
+                        positionX={update.author.profilePhotoPositionX}
+                        positionY={update.author.profilePhotoPositionY}
+                      />
                     ) : (
                       <div className="w-full h-full bg-uniform-light flex items-center justify-center">
                         <User className="w-3.5 h-3.5 text-uniform" />

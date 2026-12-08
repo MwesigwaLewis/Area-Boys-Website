@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { Card, Button, LoadingScreen } from '@/components/ui';
+import { ImagePositionPicker } from '@/components/forms/ImagePositionPicker';
 import { formatFileSize, getInitials } from '@/lib/utils';
 import { MEDIA_CONFIG } from '@/lib/constants';
 import { Upload, Camera, Trash2, X, AlertCircle, User, Image as ImageIcon } from 'lucide-react';
@@ -17,6 +18,9 @@ export default function MemberPhotosPage() {
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [isSavingPhotoPosition, setIsSavingPhotoPosition] = useState(false);
+  const [profilePhotoPositionX, setProfilePhotoPositionX] = useState(50);
+  const [profilePhotoPositionY, setProfilePhotoPositionY] = useState(50);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -35,6 +39,8 @@ export default function MemberPhotosPage() {
       if (response.ok) {
         const data = await response.json();
         setMember(data.data);
+        setProfilePhotoPositionX(data.data.profilePhotoPositionX ?? 50);
+        setProfilePhotoPositionY(data.data.profilePhotoPositionY ?? 50);
       }
     } catch (error) {
       console.error('Error fetching member data:', error);
@@ -150,7 +156,11 @@ export default function MemberPhotosPage() {
       const response = await fetch('/api/members/me', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ profilePhotoId: mediaId }),
+        body: JSON.stringify({
+          profilePhotoId: mediaId,
+          profilePhotoPositionX: 50,
+          profilePhotoPositionY: 50,
+        }),
       });
 
       if (!response.ok) {
@@ -163,6 +173,33 @@ export default function MemberPhotosPage() {
       setSuccess('Profile photo updated successfully!');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred');
+    }
+  };
+
+  const handleSaveProfilePhotoPosition = async () => {
+    setError(null);
+    setSuccess(null);
+    setIsSavingPhotoPosition(true);
+
+    try {
+      const response = await fetch('/api/members/me', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ profilePhotoPositionX, profilePhotoPositionY }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to save profile photo framing');
+      }
+
+      setMember((currentMember: any) => currentMember
+        ? { ...currentMember, profilePhotoPositionX, profilePhotoPositionY }
+        : currentMember);
+      setSuccess('Profile photo framing saved successfully!');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'An error occurred');
+    } finally {
+      setIsSavingPhotoPosition(false);
     }
   };
 
@@ -247,6 +284,7 @@ export default function MemberPhotosPage() {
                     fill
                     sizes="96px"
                     className="object-cover"
+                    style={{ objectPosition: `${profilePhotoPositionX}% ${profilePhotoPositionY}%` }}
                   />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center bg-uniform-light">
@@ -284,6 +322,30 @@ export default function MemberPhotosPage() {
                 )}
               </div>
             </div>
+            {profilePhoto?.url && (
+              <div className="mt-6 border-t border-ink/15 pt-5">
+                <ImagePositionPicker
+                  src={profilePhoto.url}
+                  alt="Profile photo framing preview"
+                  x={profilePhotoPositionX}
+                  y={profilePhotoPositionY}
+                  onChange={(x, y) => {
+                    setProfilePhotoPositionX(x);
+                    setProfilePhotoPositionY(y);
+                  }}
+                  aspectRatio={1}
+                  previewCaption="Profile photo"
+                />
+                <Button
+                  type="button"
+                  className="mt-4"
+                  onClick={handleSaveProfilePhotoPosition}
+                  disabled={isSavingPhotoPosition}
+                >
+                  {isSavingPhotoPosition ? 'Saving framing...' : 'Save framing'}
+                </Button>
+              </div>
+            )}
           </Card>
 
           <Card className="p-5 md:p-6">

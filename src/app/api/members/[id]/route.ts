@@ -154,6 +154,15 @@ export async function PUT(
     }
 
     const validatedData = UpdateMemberSchema.parse(body);
+    const updateData = { ...validatedData };
+    if (
+      validatedData.profilePhotoId !== undefined &&
+      validatedData.profilePhotoId !== member.profilePhotoId &&
+      (validatedData.profilePhotoPositionX === undefined || validatedData.profilePhotoPositionY === undefined)
+    ) {
+      updateData.profilePhotoPositionX = 50;
+      updateData.profilePhotoPositionY = 50;
+    }
 
     if (validatedData.status !== undefined && session.user.role !== 'ADMIN') {
       return NextResponse.json(
@@ -180,7 +189,7 @@ export async function PUT(
     let updatedMember = await storage.memberProfile.update({
       where: { id },
       data: {
-        ...validatedData,
+        ...updateData,
         updatedAt: new Date(),
       },
       include: {

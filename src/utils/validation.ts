@@ -70,6 +70,8 @@ export const CreateMemberSchema = z.object({
     .enum(['ACTIVE', 'INACTIVE', 'PENDING', 'SUSPENDED'])
     .default('PENDING'),
   profilePhotoId: z.string().optional(),
+  profilePhotoPositionX: z.number().min(0).max(100).default(50),
+  profilePhotoPositionY: z.number().min(0).max(100).default(50),
 });
 
 export const UpdateMemberSchema = z.object({
@@ -112,6 +114,8 @@ export const UpdateMemberSchema = z.object({
     .enum(['ACTIVE', 'INACTIVE', 'PENDING', 'SUSPENDED'])
     .optional(),
   profilePhotoId: z.string().optional(),
+  profilePhotoPositionX: z.number().min(0).max(100).optional(),
+  profilePhotoPositionY: z.number().min(0).max(100).optional(),
 });
 
 export type CreateMemberData = z.infer<typeof CreateMemberSchema>;

@@ -2,10 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
-import { Card, Button, Input, Select, SelectItem, Badge, Avatar, LoadingScreen } from '@/components/ui';
+import { Card, Button, Input, Select, SelectItem, Badge, Avatar, LoadingScreen, ProfilePhotoImage } from '@/components/ui';
 import { cn, formatDate, getInitials } from '@/lib/utils';
 import { 
   Users, 
@@ -408,10 +407,11 @@ export default function AdminMembersPage() {
                   <div className="flex-shrink-0">
                     <div className="relative w-16 h-16 rounded-xl overflow-hidden">
                       {member.profilePhoto?.url ? (
-                        <Image
+                        <ProfilePhotoImage
                           src={member.profilePhoto.url}
                           alt={member.profilePhoto.altText || member.displayName}
-                          fill
+                          positionX={member.profilePhotoPositionX}
+                          positionY={member.profilePhotoPositionY}
                           className="object-cover"
                         />
                       ) : (

@@ -152,6 +152,8 @@ export async function createMember(data: {
   isPublic: boolean;
   status: MemberStatus;
   profilePhotoId?: string;
+  profilePhotoPositionX?: number;
+  profilePhotoPositionY?: number;
 }) {
   // Create user first
   const user = await (await import('./auth')).createUser({
@@ -177,6 +179,8 @@ export async function createMember(data: {
     featured: false,
     orderIndex: 0,
     profilePhotoId: data.profilePhotoId,
+    profilePhotoPositionX: data.profilePhotoPositionX ?? 50,
+    profilePhotoPositionY: data.profilePhotoPositionY ?? 50,
     socialLinks: {},
   };
   

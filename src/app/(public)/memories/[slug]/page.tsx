@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Button, Card, LoadingScreen, MediaEngagementBar, MediaPreview } from '@/components/ui';
+import { Button, Card, LoadingScreen, MediaEngagementBar, MediaPreview, ProfilePhotoImage } from '@/components/ui';
 import { formatDate } from '@/lib/utils';
 import { ArrowLeft, Calendar, MapPin, Music, MapPin as PinIcon } from 'lucide-react';
 import { getPublicSiteConfig } from '@/lib/public-site-config';
@@ -134,10 +134,11 @@ async function MemoryPageContent({ slug }: { slug: string }) {
                 <Link key={member.id} href={`/band/${member.slug}`} className="group block text-center">
                   <div className="relative w-20 h-20 mx-auto mb-3 border-2 border-ink overflow-hidden rounded-full">
                     {member.profilePhoto?.url ? (
-                      <Image
+                      <ProfilePhotoImage
                         src={member.profilePhoto.url}
                         alt={member.profilePhoto.altText || member.displayName}
-                        fill
+                        positionX={member.profilePhotoPositionX}
+                        positionY={member.profilePhotoPositionY}
                         className="object-cover grayscale-[20%] group-hover:grayscale-0 transition-all duration-300"
                       />
                     ) : (

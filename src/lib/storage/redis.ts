@@ -44,6 +44,7 @@ export interface MemberProfile {
   instagramUsername?: string; xUsername?: string; whatsappPhone?: string; showEmail?: boolean;
   isPublic: boolean; status: MemberStatus; featured: boolean; orderIndex: number;
   socialLinks?: Record<string, string>; profilePhotoId?: string;
+  profilePhotoPositionX?: number; profilePhotoPositionY?: number;
   createdAt: string; updatedAt: string;
 }
 

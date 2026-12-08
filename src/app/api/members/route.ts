@@ -27,6 +27,8 @@ const CreateMemberSchema = z.object({
   isPublic: z.boolean().default(true),
   status: z.enum(['ACTIVE', 'INACTIVE', 'PENDING', 'SUSPENDED']).default('PENDING'),
   profilePhotoId: z.string().optional(),
+  profilePhotoPositionX: z.number().min(0).max(100).default(50),
+  profilePhotoPositionY: z.number().min(0).max(100).default(50),
 });
 
 // Schema for updating a member
@@ -267,6 +269,8 @@ export async function POST(request: NextRequest) {
           isPublic: validatedData.isPublic,
           status: validatedData.status,
           profilePhotoId: validatedData.profilePhotoId,
+          profilePhotoPositionX: validatedData.profilePhotoPositionX,
+          profilePhotoPositionY: validatedData.profilePhotoPositionY,
         },
       });
     } catch (error) {

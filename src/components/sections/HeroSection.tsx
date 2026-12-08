@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import Image from 'next/image';
 import { Button } from '@/components/ui';
+import { ProfilePhotoImage } from '@/components/ui/ProfilePhotoImage';
 import { SITE_CONFIG } from '@/lib/constants';
 import type { HeroSection } from '@/lib/storage';
 
@@ -13,6 +13,8 @@ interface HeroSectionProps {
       id: string;
       displayName: string;
       slug: string;
+      profilePhotoPositionX?: number | null;
+      profilePhotoPositionY?: number | null;
       profilePhoto?: { url?: string; altText?: string } | null;
     }>;
   };
@@ -91,10 +93,11 @@ export default function HeroSection({ hero, siteSettings, featureFlags }: HeroSe
                 <Link key={member.id} href={`/band/${member.slug}`} className="group flex items-center gap-3">
                   <div className="relative w-14 h-14 md:w-16 md:h-16 overflow-hidden border-2 border-ink rotate-[-1deg] group-hover:rotate-0 transition-transform">
                     {member.profilePhoto?.url ? (
-                      <Image
+                      <ProfilePhotoImage
                         src={member.profilePhoto.url}
                         alt={member.profilePhoto.altText || member.displayName}
-                        fill
+                        positionX={member.profilePhotoPositionX}
+                        positionY={member.profilePhotoPositionY}
                         className="object-cover grayscale-[30%] group-hover:grayscale-0 transition-all"
                       />
                     ) : (

@@ -67,6 +67,8 @@ export interface MemberProfilePublic {
   currentSchool?: string;
   biography?: string;
   personalDesc?: string;
+  profilePhotoPositionX?: number;
+  profilePhotoPositionY?: number;
   profilePhoto?: MediaFile;
   publicEmail?: string;
   socialLinks?: Array<{
@@ -282,6 +284,8 @@ export interface MemberFormData {
   personalDesc?: string;
   isPublic: boolean;
   profilePhotoId?: string;
+  profilePhotoPositionX?: number;
+  profilePhotoPositionY?: number;
 }
 
 export interface MediaUploadFormData {

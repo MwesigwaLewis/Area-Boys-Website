@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Button, Card, LoadingScreen, MediaEngagementBar, MediaPreview, YouTubePlayer } from '@/components/ui';
+import { Button, Card, LoadingScreen, MediaEngagementBar, MediaPreview, ProfilePhotoImage, YouTubePlayer } from '@/components/ui';
 import { cn, formatDate } from '@/lib/utils';
 import { ArrowLeft, Calendar, Clock, MapPin, Music } from 'lucide-react';
 import { getPublicSiteConfig } from '@/lib/public-site-config';
@@ -196,10 +196,11 @@ async function EventPageContent({ slug }: { slug: string }) {
                 <Link key={eventMember.id} href={`/band/${eventMember.member.slug}`} className="group block text-center">
                   <div className="relative w-20 h-20 mx-auto mb-3 border-2 border-ink overflow-hidden rounded-full">
                     {eventMember.member.profilePhoto?.url ? (
-                      <Image
+                      <ProfilePhotoImage
                         src={eventMember.member.profilePhoto.url}
                         alt={eventMember.member.profilePhoto.altText || eventMember.member.displayName}
-                        fill
+                        positionX={eventMember.member.profilePhotoPositionX}
+                        positionY={eventMember.member.profilePhotoPositionY}
                         className="object-cover grayscale-[20%] group-hover:grayscale-0 transition-all duration-300"
                       />
                     ) : (

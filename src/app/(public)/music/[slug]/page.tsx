@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Button, Card, LoadingScreen } from '@/components/ui';
+import { Button, Card, LoadingScreen, ProfilePhotoImage } from '@/components/ui';
 import { SongPlayer } from '@/components/sections';
 import { formatDate } from '@/lib/utils';
 import { ArrowLeft, Music, Clock, Calendar, Album, MapPin } from 'lucide-react';
@@ -152,10 +152,11 @@ async function SongPageContent({ slug }: { slug: string }) {
                 <Link key={contributor.id} href={`/band/${contributor.slug}`} className="group block text-center">
                   <div className="relative w-20 h-20 mx-auto mb-3 border-2 border-ink overflow-hidden rounded-full">
                     {contributor.profilePhoto?.url ? (
-                      <Image
+                      <ProfilePhotoImage
                         src={contributor.profilePhoto.url}
                         alt={contributor.profilePhoto.altText || contributor.displayName}
-                        fill
+                        positionX={contributor.profilePhotoPositionX}
+                        positionY={contributor.profilePhotoPositionY}
                         className="object-cover grayscale-[20%] group-hover:grayscale-0 transition-all duration-300"
                       />
                     ) : (

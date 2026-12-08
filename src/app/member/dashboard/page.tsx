@@ -2,10 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
-import { Card, Button, LoadingScreen } from '@/components/ui';
+import { Card, Button, LoadingScreen, ProfilePhotoImage } from '@/components/ui';
 import { formatDate, getInitials } from '@/lib/utils';
 import { BookOpen, ChevronRight, Eye, Image as ImageIcon, Settings, User } from 'lucide-react';
 
@@ -137,12 +136,12 @@ export default function MemberDashboardPage() {
           <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
             <div className="relative h-20 w-20 shrink-0 overflow-hidden border-2 border-ink bg-paper-white">
               {member?.profilePhoto?.url ? (
-                <Image
+                <ProfilePhotoImage
                   src={member.profilePhoto.url}
                   alt={member.profilePhoto.altText || member.displayName}
-                  fill
+                  positionX={member.profilePhotoPositionX}
+                  positionY={member.profilePhotoPositionY}
                   sizes="80px"
-                  className="object-cover"
                 />
               ) : (
                 <div className="flex h-full w-full items-center justify-center bg-uniform-light">
