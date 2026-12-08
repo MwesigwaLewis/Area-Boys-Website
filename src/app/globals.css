@@ -305,6 +305,22 @@ input::placeholder, textarea::placeholder { color: var(--ink-faint); }
 .video-seek-slider:focus-visible::-moz-range-thumb {
   box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.6);
 }
+.video-player-hover-controls .video-player-controls-on-hover {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease;
+}
+.video-player-hover-controls:hover .video-player-controls-on-hover,
+.video-player-hover-controls:focus-within .video-player-controls-on-hover {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: none) {
+  .video-player-hover-controls .video-player-controls-on-hover {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
 
 .container {
   width: 100%;

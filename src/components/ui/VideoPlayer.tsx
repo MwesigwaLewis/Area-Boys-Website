@@ -11,8 +11,9 @@ interface VideoPlayerProps {
   alt: string;
   muted?: boolean;
   preload?: 'none' | 'metadata' | 'auto';
+  controlsOnHover?: boolean;
+  className?: string;
   objectPosition?: string;
-  videoClassName?: string;
 }
 
 type SeekSliderStyle = CSSProperties & { '--seek-progress': string };
@@ -36,8 +37,9 @@ export function VideoPlayer({
   alt,
   muted = false,
   preload = 'metadata',
+  controlsOnHover = false,
+  className,
   objectPosition,
-  videoClassName,
 }: VideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const playerRef = useRef<HTMLDivElement>(null);
@@ -143,7 +145,11 @@ export function VideoPlayer({
   return (
     <div
       ref={playerRef}
-      className="relative h-full w-full overflow-hidden bg-black text-white"
+      className={cn(
+        'relative h-full w-full overflow-hidden bg-black text-white',
+        className,
+        controlsOnHover && 'video-player-hover-controls'
+      )}
     >
       <video
         ref={videoRef}
@@ -177,7 +183,7 @@ export function VideoPlayer({
           setDuration(0);
         }}
         onError={() => setError('This video could not be loaded.')}
-        className={cn('h-full w-full object-contain', videoClassName)}
+        className="h-full w-full object-contain"
         style={objectPosition ? { objectPosition } : undefined}
       />
 
@@ -196,7 +202,10 @@ export function VideoPlayer({
       )}
 
       <div
-        className="absolute inset-x-0 bottom-0 flex flex-col gap-1 bg-gradient-to-t from-black/95 via-black/75 to-transparent pb-3 pt-8"
+        className={cn(
+          'video-player-controls absolute inset-x-0 bottom-0 flex flex-col gap-1 bg-gradient-to-t from-black/95 via-black/75 to-transparent pb-3 pt-8',
+          controlsOnHover && 'video-player-controls-on-hover'
+        )}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="video-seek-control" style={seekSliderStyle}>
@@ -218,17 +227,33 @@ export function VideoPlayer({
           />
         </div>
 
-        <div className="flex w-full items-center gap-2 px-3 sm:gap-3 sm:px-4">
+        <div
+          className={cn(
+            'flex w-full min-w-0 items-center gap-2 px-3 sm:gap-3 sm:px-4',
+            controlsOnHover && 'gap-1 px-2'
+          )}
+        >
           <button
             type="button"
             onClick={() => void togglePlayback()}
             aria-label={isPlaying ? 'Pause video' : 'Play video'}
-            className="shrink-0 rounded p-1.5 transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+            className={cn(
+              'shrink-0 rounded p-1.5 transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white',
+              controlsOnHover && 'p-1'
+            )}
           >
-            {isPlaying ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5 fill-current" />}
+            {isPlaying
+              ? <Pause className={cn('h-5 w-5', controlsOnHover && 'h-4 w-4')} />
+              : <Play className={cn('h-5 w-5 fill-current', controlsOnHover && 'h-4 w-4')} />}
           </button>
 
-          <span className="shrink-0 text-[11px] tabular-nums sm:text-xs">
+          <span
+            className={cn(
+              'shrink-0 text-[11px] tabular-nums sm:text-xs',
+              controlsOnHover && 'whitespace-nowrap text-[10px] sm:text-[10px]'
+            )}
+            title={`${formatTime(currentTime)} / ${duration ? formatTime(duration) : '--:--'}`}
+          >
             {formatTime(currentTime)} / {duration ? formatTime(duration) : '--:--'}
           </span>
 
@@ -238,11 +263,14 @@ export function VideoPlayer({
             type="button"
             onClick={toggleMute}
             aria-label={isMuted || volume === 0 ? 'Unmute video' : 'Mute video'}
-            className="shrink-0 rounded p-1.5 transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+            className={cn(
+              'shrink-0 rounded p-1.5 transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white',
+              controlsOnHover && 'p-1'
+            )}
           >
             {isMuted || volume === 0
-              ? <VolumeX className="h-5 w-5" />
-              : <Volume2 className="h-5 w-5" />}
+              ? <VolumeX className={cn('h-5 w-5', controlsOnHover && 'h-4 w-4')} />
+              : <Volume2 className={cn('h-5 w-5', controlsOnHover && 'h-4 w-4')} />}
           </button>
 
           <input
@@ -253,16 +281,24 @@ export function VideoPlayer({
             value={isMuted ? 0 : volume}
             onChange={(event) => handleVolumeChange(Number(event.currentTarget.value))}
             aria-label="Video volume"
-            className="hidden w-16 accent-white sm:block"
+            className={cn(
+              'hidden w-16 accent-white sm:block',
+              controlsOnHover && 'w-10 shrink-0'
+            )}
           />
 
           <button
             type="button"
             onClick={() => void toggleFullscreen()}
             aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-            className="shrink-0 rounded p-1.5 transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+            className={cn(
+              'shrink-0 rounded p-1.5 transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white',
+              controlsOnHover && 'p-1'
+            )}
           >
-            {isFullscreen ? <Minimize className="h-5 w-5" /> : <Maximize className="h-5 w-5" />}
+            {isFullscreen
+              ? <Minimize className={cn('h-5 w-5', controlsOnHover && 'h-4 w-4')} />
+              : <Maximize className={cn('h-5 w-5', controlsOnHover && 'h-4 w-4')} />}
           </button>
         </div>
       </div>

@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { Card, Button, Input, Label, Textarea, LoadingScreen } from '@/components/ui';
 import { OpenGraphImageEditor } from '@/components/forms';
 import { ArrowLeft, Save, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { uploadAdminMedia } from '@/lib/admin-media-upload';
 
 export default function AdminSeoSettingsPage() {
   const { data: session, status } = useSession();
@@ -23,6 +24,7 @@ export default function AdminSeoSettingsPage() {
   });
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [pendingOgImage, setPendingOgImage] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -72,13 +74,23 @@ export default function AdminSeoSettingsPage() {
     setIsSaving(true);
 
     try {
+      const ogImage = pendingOgImage
+        ? (await uploadAdminMedia(pendingOgImage, {
+            altText: 'Site Open Graph share image',
+            isPublic: true,
+          })).url
+        : formData.ogImage;
+      const payload = { ...formData, ogImage };
       const response = await fetch('/api/settings/seo', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(payload),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Failed to save SEO settings');
+      setFormData((previous) => ({ ...previous, ogImage }));
+      setPendingOgImage(null);
+      setError(typeof data.cleanupWarning === 'string' ? data.cleanupWarning : null);
       setSuccess(data.message || 'SEO settings updated successfully');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred');
@@ -155,7 +167,11 @@ export default function AdminSeoSettingsPage() {
                 </div>
                 <OpenGraphImageEditor
                   value={formData.ogImage}
-                  onChange={(id, url) => setFormData((prev) => ({ ...prev, ogImage: url || id }))}
+                  onChange={(file, clearImage) => {
+                    setPendingOgImage(file);
+                    setSuccess(null);
+                    if (clearImage) setFormData((previous) => ({ ...previous, ogImage: '' }));
+                  }}
                 />
                 <div className="space-y-2">
                   <Label htmlFor="twitterCard">Twitter Card Format</Label>

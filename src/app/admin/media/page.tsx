@@ -393,7 +393,7 @@ export default function AdminMediaPage() {
                           <div className="absolute inset-0 bg-gradient-to-br from-green-500 to-emerald-500 flex items-center justify-center">
                             <Video className="w-12 h-12 text-ink" />
                           </div>
-                          {item.url && <MediaPreview media={item} alt={item.altText || item.title || item.filename} controls className="relative z-10" />}
+                          {item.url && <MediaPreview media={item} alt={item.altText || item.title || item.filename} controls controlsOnHover className="relative z-10" />}
                         </>
                       )}
                       {item.mediaType === 'DOCUMENT' && (
@@ -403,7 +403,7 @@ export default function AdminMediaPage() {
                       )}
                       
                       {/* Type Badge */}
-                      <div className="absolute top-2 left-2">
+                      <div className="absolute top-2 left-2 z-20">
                         <Badge variant="default" className={getMediaTypeColor(item.mediaType)}>
                           <span className="text-ink text-xs font-medium">
                             {item.mediaType}
@@ -413,7 +413,7 @@ export default function AdminMediaPage() {
                       
                       {/* Featured Badge */}
                       {item.isFeatured && (
-                        <div className="absolute top-2 right-2">
+                        <div className="absolute top-2 right-2 z-20">
                           <Badge variant="default" className="bg-yellow-500 text-black">
                             <span className="text-xs font-medium">Featured</span>
                           </Badge>

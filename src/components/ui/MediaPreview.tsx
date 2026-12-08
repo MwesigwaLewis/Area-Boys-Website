@@ -17,6 +17,7 @@ interface MediaPreviewProps {
   alt: string;
   className?: string;
   controls?: boolean;
+  controlsOnHover?: boolean;
   muted?: boolean;
   preload?: 'none' | 'metadata' | 'auto';
   priority?: boolean;
@@ -29,6 +30,7 @@ export function MediaPreview({
   alt,
   className,
   controls = false,
+  controlsOnHover = false,
   muted = false,
   preload = 'metadata',
   priority = false,
@@ -46,7 +48,8 @@ export function MediaPreview({
           alt={alt}
           muted={muted}
           preload={preload}
-          videoClassName={className}
+          controlsOnHover={controlsOnHover}
+          className={className}
           objectPosition={objectPosition}
         />
       );

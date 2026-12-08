@@ -2,11 +2,10 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, Loader2, Move, Upload } from 'lucide-react';
-import { uploadAdminMedia } from '@/lib/admin-media-upload';
 
 interface OpenGraphImageEditorProps {
   value?: string;
-  onChange: (mediaId: string, mediaUrl?: string) => void;
+  onChange: (file: File | null, clearImage?: boolean) => void;
 }
 
 interface ImageSource {
@@ -39,14 +38,15 @@ export function OpenGraphImageEditor({ value, onChange }: OpenGraphImageEditorPr
   const [image, setImage] = useState<HTMLImageElement | null>(null);
   const [position, setPosition] = useState<CropPosition>({ x: 0.5, y: 0.5 });
   const [zoom, setZoom] = useState(1);
-  const [isUploading, setIsUploading] = useState(false);
-  const [uploadStatus, setUploadStatus] = useState('Preparing crop...');
+  const [isApplying, setIsApplying] = useState(false);
+  const [cropApplied, setCropApplied] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setSource(value ? { url: value, isObjectUrl: false } : null);
     setPosition({ x: 0.5, y: 0.5 });
     setZoom(1);
+    setCropApplied(false);
     setError(null);
   }, [value]);
 
@@ -89,11 +89,13 @@ export function OpenGraphImageEditor({ value, onChange }: OpenGraphImageEditorPr
     setImage(null);
     setPosition({ x: 0.5, y: 0.5 });
     setZoom(1);
+    setCropApplied(false);
+    onChange(null);
     setSource({ url: URL.createObjectURL(file), isObjectUrl: true });
   };
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (!image || isUploading) return;
+    if (!image || isApplying) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     dragRef.current = {
       pointerId: event.pointerId,
@@ -118,6 +120,8 @@ export function OpenGraphImageEditor({ value, onChange }: OpenGraphImageEditorPr
       x: Math.abs(horizontalTravel) < 1 ? drag.position.x : clamp(drag.position.x + (event.clientX - drag.clientX) / horizontalTravel),
       y: Math.abs(verticalTravel) < 1 ? drag.position.y : clamp(drag.position.y + (event.clientY - drag.clientY) / verticalTravel),
     });
+    setCropApplied(false);
+    onChange(null);
   };
 
   const handlePointerEnd = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -131,7 +135,7 @@ export function OpenGraphImageEditor({ value, onChange }: OpenGraphImageEditorPr
   const saveCrop = async () => {
     if (!image || !source) return;
 
-    setIsUploading(true);
+    setIsApplying(true);
     setError(null);
     try {
       const canvas = document.createElement('canvas');
@@ -174,14 +178,8 @@ export function OpenGraphImageEditor({ value, onChange }: OpenGraphImageEditorPr
         }, 'image/jpeg', 0.92);
       });
       const file = new File([blob], 'open-graph-share-image.jpg', { type: 'image/jpeg' });
-      const media = await uploadAdminMedia(file, {
-        altText: 'Site Open Graph share image',
-        isPublic: true,
-        onStatus: (status) => setUploadStatus(status === 'checking' ? 'Checking for duplicates...' : 'Uploading cropped image...'),
-      });
-
-      onChange(media.id, media.url);
-      setSource({ url: media.url, isObjectUrl: false });
+      onChange(file);
+      setCropApplied(true);
     } catch (cropError) {
       setError(
         cropError instanceof DOMException && cropError.name === 'SecurityError'
@@ -191,7 +189,7 @@ export function OpenGraphImageEditor({ value, onChange }: OpenGraphImageEditorPr
             : 'Could not save the cropped image. Please try again.'
       );
     } finally {
-      setIsUploading(false);
+      setIsApplying(false);
     }
   };
 
@@ -206,7 +204,7 @@ export function OpenGraphImageEditor({ value, onChange }: OpenGraphImageEditorPr
       {source ? (
         <div className="space-y-3">
           <div
-            className={`relative w-full overflow-hidden border-2 border-ink bg-ink touch-none select-none ${image && !isUploading ? 'cursor-grab active:cursor-grabbing' : ''}`}
+            className={`relative w-full overflow-hidden border-2 border-ink bg-ink touch-none select-none ${image && !isApplying ? 'cursor-grab active:cursor-grabbing' : ''}`}
             style={{ aspectRatio: `${outputWidth} / ${outputHeight}` }}
             role="group"
             aria-label="Open Graph crop preview. Drag the image to reposition it."
@@ -254,8 +252,12 @@ export function OpenGraphImageEditor({ value, onChange }: OpenGraphImageEditorPr
                 max="2.5"
                 step="0.01"
                 value={zoom}
-                onChange={(event) => setZoom(Number(event.target.value))}
-                disabled={isUploading}
+                onChange={(event) => {
+                  setZoom(Number(event.target.value));
+                  setCropApplied(false);
+                  onChange(null);
+                }}
+                disabled={isApplying}
                 className="w-full accent-ballpoint"
                 aria-label="Zoom share image"
               />
@@ -267,7 +269,7 @@ export function OpenGraphImageEditor({ value, onChange }: OpenGraphImageEditorPr
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              disabled={isUploading}
+              disabled={isApplying}
               className="inline-flex items-center gap-2 border border-ink/25 px-3 py-2 text-xs text-ink hover:border-ballpoint disabled:opacity-50"
             >
               <Upload className="h-4 w-4" /> Choose another image
@@ -278,9 +280,10 @@ export function OpenGraphImageEditor({ value, onChange }: OpenGraphImageEditorPr
                 setSource(null);
                 setImage(null);
                 setPosition({ x: 0.5, y: 0.5 });
-                onChange('', undefined);
+                setCropApplied(false);
+                onChange(null, true);
               }}
-              disabled={isUploading}
+              disabled={isApplying}
               className="border border-ink/25 px-3 py-2 text-xs text-ink hover:border-stamp disabled:opacity-50"
             >
               Remove image
@@ -288,16 +291,17 @@ export function OpenGraphImageEditor({ value, onChange }: OpenGraphImageEditorPr
             <button
               type="button"
               onClick={saveCrop}
-              disabled={!image || isUploading}
+              disabled={!image || isApplying}
               className="ml-auto inline-flex items-center gap-2 bg-ballpoint px-3 py-2 text-xs text-paper-white disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {isUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-              {isUploading ? uploadStatus : 'Save crop'}
+              {isApplying ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              {isApplying ? 'Preparing crop...' : 'Apply crop'}
             </button>
           </div>
           <p className="text-ink/45 text-xs">
             Uncovered edges use a blurred version of the photo.
           </p>
+          {cropApplied && <p role="status" className="text-ballpoint text-xs">Crop ready. Save SEO Settings to upload and publish it.</p>}
         </div>
       ) : (
         <button
@@ -316,7 +320,7 @@ export function OpenGraphImageEditor({ value, onChange }: OpenGraphImageEditorPr
           <AlertCircle className="h-3.5 w-3.5 shrink-0" /> {error}
         </p>
       )}
-      {!error && <p className="text-ink/45 text-xs">The saved crop is exported at 1200×630 pixels. Save the SEO settings after saving the crop.</p>}
+      {!error && <p className="text-ink/45 text-xs">The crop is exported at 1200×630 pixels and uploaded only when you save SEO Settings.</p>}
     </div>
   );
 }
