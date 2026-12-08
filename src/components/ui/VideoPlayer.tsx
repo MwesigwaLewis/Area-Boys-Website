@@ -1,7 +1,7 @@
 'use client';
 
 import { Maximize, Minimize, Pause, Play, Volume2, VolumeX } from 'lucide-react';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { pauseOtherVideoPlayers } from './video-playback';
 
@@ -16,7 +16,10 @@ interface VideoPlayerProps {
   objectPosition?: string;
 }
 
-type SeekSliderStyle = CSSProperties & { '--seek-progress': string };
+interface BufferedTimeRange {
+  start: number;
+  end: number;
+}
 
 function formatTime(seconds: number) {
   if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
@@ -48,15 +51,41 @@ export function VideoPlayer({
   const [volume, setVolume] = useState(1);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [bufferedRanges, setBufferedRanges] = useState<BufferedTimeRange[]>([]);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [error, setError] = useState('');
   const seekProgress = duration > 0
     ? `${(Math.min(currentTime, duration) / duration) * 100}%`
     : '0%';
-  const seekSliderStyle: SeekSliderStyle = { '--seek-progress': seekProgress };
 
   const updateCurrentTime = (video: HTMLVideoElement) => {
     if (Number.isFinite(video.currentTime)) setCurrentTime(video.currentTime);
+  };
+
+  const updateBufferedRanges = (video: HTMLVideoElement) => {
+    const ranges: BufferedTimeRange[] = [];
+
+    for (let index = 0; index < video.buffered.length; index += 1) {
+      const start = video.buffered.start(index);
+      const end = video.buffered.end(index);
+      if (Number.isFinite(start) && Number.isFinite(end) && end > start) {
+        ranges.push({ start, end });
+      }
+    }
+
+    setBufferedRanges((currentRanges) => {
+      if (
+        currentRanges.length === ranges.length
+        && ranges.every((range, index) => (
+          range.start === currentRanges[index].start
+          && range.end === currentRanges[index].end
+        ))
+      ) {
+        return currentRanges;
+      }
+
+      return ranges;
+    });
   };
 
   const updateDuration = (video: HTMLVideoElement) => {
@@ -174,13 +203,23 @@ export function VideoPlayer({
         }}
         onSeeking={(event) => updateCurrentTime(event.currentTarget)}
         onSeeked={(event) => updateCurrentTime(event.currentTarget)}
-        onProgress={(event) => updateDuration(event.currentTarget)}
-        onCanPlay={(event) => updateDuration(event.currentTarget)}
-        onLoadedMetadata={(event) => updateDuration(event.currentTarget)}
+        onProgress={(event) => {
+          updateDuration(event.currentTarget);
+          updateBufferedRanges(event.currentTarget);
+        }}
+        onCanPlay={(event) => {
+          updateDuration(event.currentTarget);
+          updateBufferedRanges(event.currentTarget);
+        }}
+        onLoadedMetadata={(event) => {
+          updateDuration(event.currentTarget);
+          updateBufferedRanges(event.currentTarget);
+        }}
         onDurationChange={(event) => updateDuration(event.currentTarget)}
         onEmptied={() => {
           setCurrentTime(0);
           setDuration(0);
+          setBufferedRanges([]);
         }}
         onError={() => setError('This video could not be loaded.')}
         className="h-full w-full object-contain"
@@ -208,8 +247,30 @@ export function VideoPlayer({
         )}
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="video-seek-control" style={seekSliderStyle}>
-          <div className="video-seek-track" aria-hidden="true" />
+        <div className="video-seek-control">
+          <div className="video-seek-track" aria-hidden="true">
+            {duration > 0 && (
+              <>
+                {bufferedRanges.map((range, index) => {
+                  const startPercent = Math.min(100, Math.max(0, (range.start / duration) * 100));
+                  const endPercent = Math.min(100, Math.max(0, (range.end / duration) * 100));
+                  if (endPercent <= startPercent) return null;
+
+                  return (
+                    <span
+                      key={`${range.start}-${range.end}-${index}`}
+                      className="video-seek-buffered"
+                      style={{
+                        left: `${startPercent}%`,
+                        width: `${endPercent - startPercent}%`,
+                      }}
+                    />
+                  );
+                })}
+                <span className="video-seek-played" style={{ width: seekProgress }} />
+              </>
+            )}
+          </div>
           <input
             type="range"
             min={0}

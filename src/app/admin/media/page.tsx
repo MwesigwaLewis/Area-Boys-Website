@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useState, useRef } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { Card, Button, Input, Select, SelectItem, Badge, Avatar, MediaPreview, LoadingScreen } from '@/components/ui';
+import MediaLibraryViewer, { type MediaLibraryItem } from '@/components/admin/MediaLibraryViewer';
 import { cn, formatDate, formatFileSize, truncate } from '@/lib/utils';
 import { uploadAdminMedia } from '@/lib/admin-media-upload';
 import { 
@@ -24,7 +25,8 @@ import {
   ChevronRight,
   AlertCircle,
   Check,
-  X
+  X,
+  Play,
 } from 'lucide-react';
 
 export default function AdminMediaPage() {
@@ -42,7 +44,9 @@ export default function AdminMediaPage() {
   const [editingMediaId, setEditingMediaId] = useState<string | null>(null);
   const [mediaNameDraft, setMediaNameDraft] = useState('');
   const [isRenaming, setIsRenaming] = useState(false);
+  const [selectedMedia, setSelectedMedia] = useState<MediaLibraryItem | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const closeMediaViewer = useCallback(() => setSelectedMedia(null), []);
 
   useEffect(() => {
     if (status === 'unauthenticated') {
@@ -126,6 +130,7 @@ export default function AdminMediaPage() {
 
       if (response.ok) {
         setMedia((currentMedia) => currentMedia.filter((item) => item.id !== mediaId));
+        if (selectedMedia?.id === mediaId) setSelectedMedia(null);
         setSuccess('Media deleted successfully!');
       } else {
         const data = await response.json();
@@ -390,16 +395,44 @@ export default function AdminMediaPage() {
                       )}
                       {item.mediaType === 'VIDEO' && (
                         <>
-                          <div className="absolute inset-0 bg-gradient-to-br from-green-500 to-emerald-500 flex items-center justify-center">
-                            <Video className="w-12 h-12 text-ink" />
-                          </div>
-                          {item.url && <MediaPreview media={item} alt={item.altText || item.title || item.filename} controls controlsOnHover className="relative z-10" />}
+                          {item.url ? (
+                            <MediaPreview
+                              media={item}
+                              alt={item.altText || item.title || item.filename}
+                              muted
+                              preload="metadata"
+                              className="bg-black object-cover"
+                            />
+                          ) : (
+                            <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-green-500 to-emerald-500">
+                              <Video className="h-12 w-12 text-ink" />
+                            </div>
+                          )}
                         </>
                       )}
                       {item.mediaType === 'DOCUMENT' && (
                         <div className="w-full h-full bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center">
                           <File className="w-12 h-12 text-ink" />
                         </div>
+                      )}
+
+                      {item.url && (
+                        <button
+                          type="button"
+                          className="absolute inset-0 z-10 flex items-center justify-center bg-ink/0 text-paper-white transition-colors hover:bg-ink/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ballpoint"
+                          onClick={() => setSelectedMedia(item)}
+                          aria-label={`Open ${item.title || item.filename} in media viewer`}
+                          title={`Open ${item.title || item.filename} in media viewer`}
+                        >
+                          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-ink/70 text-paper-white opacity-100 shadow transition-opacity md:opacity-0 md:group-hover:opacity-100">
+                            {item.mediaType === 'AUDIO' || item.mediaType === 'VIDEO' ? (
+                              <Play className="ml-0.5 h-5 w-5 fill-current" aria-hidden="true" />
+                            ) : (
+                              <Eye className="h-5 w-5" aria-hidden="true" />
+                            )}
+                            <span className="sr-only">Open in media viewer</span>
+                          </span>
+                        </button>
                       )}
                       
                       {/* Type Badge */}
@@ -580,6 +613,9 @@ export default function AdminMediaPage() {
             </div>
           )}
         </div>
+        {selectedMedia && (
+          <MediaLibraryViewer media={selectedMedia} onClose={closeMediaViewer} />
+        )}
       </div>
   );
 }
