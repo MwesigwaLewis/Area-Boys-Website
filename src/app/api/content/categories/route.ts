@@ -26,6 +26,7 @@ export async function GET() {
     if (disabledResponse) return disabledResponse;
 
     const categories = await storage.updateCategory.findMany({
+      publicCache: session?.user?.role !== 'ADMIN',
       orderBy: { orderIndex: 'asc' },
     });
 

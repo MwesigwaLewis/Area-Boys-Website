@@ -49,6 +49,7 @@ export async function GET() {
       if (disabledResponse) return disabledResponse;
 
       const members = await storage.memberProfile.findMany({
+        publicCache: true,
         where: { isPublic: true, status: 'ACTIVE' },
         include: {
           user: {

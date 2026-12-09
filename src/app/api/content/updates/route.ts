@@ -36,6 +36,7 @@ export async function GET(request: NextRequest) {
     }
 
     const updates = await storage.update.findMany({
+      publicCache: !session?.user || session.user.role !== 'ADMIN',
       where,
       include: {
         mainImage: true,

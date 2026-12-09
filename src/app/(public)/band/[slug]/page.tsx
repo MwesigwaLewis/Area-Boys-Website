@@ -12,6 +12,10 @@ import SocialLinkIcon from '@/components/SocialLinkIcon';
 import { getPublicSiteConfig } from '@/lib/public-site-config';
 import { SITE_CONFIG } from '@/lib/constants';
 
+export function generateStaticParams(): { slug: string }[] {
+  return [];
+}
+
 // Loading fallback
 function Loading() {
   return <LoadingScreen message="Pulling the file..." />;

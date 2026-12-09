@@ -9,6 +9,10 @@ import { formatDate } from '@/lib/utils';
 import { ArrowLeft, Music, Clock, Calendar, Disc3 } from 'lucide-react';
 import { getPublicSiteConfig } from '@/lib/public-site-config';
 
+export function generateStaticParams(): { slug: string }[] {
+  return [];
+}
+
 // Loading fallback
 function Loading() {
   return <LoadingScreen message="Dropping the needle..." />;

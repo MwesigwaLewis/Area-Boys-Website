@@ -11,24 +11,28 @@ export async function GET() {
     const { featureFlags } = await getPublicSiteConfig();
     const [featuredMembers, featuredSongs, featuredMemories, featuredEvents] = await Promise.all([
       featureFlags.band && featureFlags.member_profiles ? storage.memberProfile.findMany({
+        publicCache: true,
         where: { isPublic: true, status: 'ACTIVE', featured: true },
         include: { profilePhoto: featureFlags.member_photos },
         orderBy: { orderIndex: 'asc' },
         take: 6,
       }) : Promise.resolve([]),
       featureFlags.music ? storage.song.findMany({
+        publicCache: true,
         where: { isPublic: true, isFeatured: true },
         include: { artwork: true, album: true },
         orderBy: { orderIndex: 'asc' },
         take: 6,
       }) : Promise.resolve([]),
       featureFlags.memories ? storage.memory.findMany({
+        publicCache: true,
         where: { isPublic: true, isFeatured: true },
         include: { mainImage: true },
         orderBy: { orderIndex: 'asc' },
         take: 6,
       }) : Promise.resolve([]),
       featureFlags.events ? storage.event.findMany({
+        publicCache: true,
         where: { isPublic: true, status: 'UPCOMING', isFeatured: true },
         include: { mainImage: true },
         orderBy: { startDate: 'asc' },

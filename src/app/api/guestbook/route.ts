@@ -27,6 +27,7 @@ export async function GET(request: NextRequest) {
     const isPublic = searchParams.get('public') === 'true';
     
     const entries = await storage.guestbookEntry.findMany({
+      publicCache: !isAdmin,
       where: isAdmin
         ? {
             isApproved: isApproved ? true : undefined,

@@ -37,6 +37,7 @@ export async function GET(request: NextRequest) {
     }
 
     const memories = await storage.memory.findMany({
+      publicCache: !isAdminUser,
       where,
       include: {
         mainImage: true,

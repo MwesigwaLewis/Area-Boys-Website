@@ -40,6 +40,7 @@ export async function GET(request: NextRequest) {
     }
 
     const events = await storage.event.findMany({
+      publicCache: !session?.user || session.user.role !== 'ADMIN',
       where,
       include: {
         mainImage: true,

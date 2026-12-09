@@ -8,6 +8,10 @@ import { cn, formatDate } from '@/lib/utils';
 import { ArrowLeft, Calendar, User } from 'lucide-react';
 import { getPublicSiteConfig } from '@/lib/public-site-config';
 
+export function generateStaticParams(): { slug: string }[] {
+  return [];
+}
+
 // Loading fallback
 function Loading() {
   return <LoadingScreen message="Reading the notice..." />;

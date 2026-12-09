@@ -38,6 +38,7 @@ export async function GET(request: NextRequest) {
     }
 
     const songs = await storage.song.findMany({
+      publicCache: !session?.user || session.user.role !== 'ADMIN',
       where,
       include: {
         artwork: true,

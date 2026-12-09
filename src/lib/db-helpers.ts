@@ -28,6 +28,7 @@ import {
 
 import { userStorage, guestbookStorage, heroStorage } from './storage';
 import {
+  cachePublicSiteData,
   cachePublicQuery,
   revalidatePublicSiteContent,
 } from './public-content-cache';
@@ -231,29 +232,29 @@ const navigationItemStorage = createGenericStorage<NavigationItem>('navigationIt
  * Get navigation by name (e.g., 'main', 'footer')
  */
 export async function getNavigation(name: string): Promise<NavigationWithItems | null> {
-  const navigation = await navigationStorage.findByIndex('name', name);
-  if (!navigation) return null;
-  
-  const items = await navigationItemStorage.list();
-  const filteredItems = items.filter(item => item.navigationId === navigation.id && item.isActive);
-  
-  // Organize hierarchical structure
-  const rootItems = filteredItems.filter(item => !item.parentId);
-  const childItems = filteredItems.filter(item => item.parentId);
-  
-  const itemsWithChildren = await Promise.all(
-    rootItems.map(async (item) => {
-      const children = childItems
-        .filter(child => child.parentId === item.id)
-        .sort((a, b) => a.orderIndex - b.orderIndex);
-      return { ...item, children };
-    })
-  );
-  
-  return {
-    ...navigation,
-    items: itemsWithChildren.sort((a, b) => a.orderIndex - b.orderIndex),
-  };
+  return cachePublicSiteData(`navigation:${name}`, async () => {
+    const navigation = await navigationStorage.findByIndex('name', name);
+    if (!navigation) return null;
+
+    const items = await navigationItemStorage.list();
+    const filteredItems = items.filter(item => item.navigationId === navigation.id && item.isActive);
+
+    const rootItems = filteredItems.filter(item => !item.parentId);
+    const childItems = filteredItems.filter(item => item.parentId);
+    const itemsWithChildren = await Promise.all(
+      rootItems.map(async (item) => {
+        const children = childItems
+          .filter(child => child.parentId === item.id)
+          .sort((a, b) => a.orderIndex - b.orderIndex);
+        return { ...item, children };
+      })
+    );
+
+    return {
+      ...navigation,
+      items: itemsWithChildren.sort((a, b) => a.orderIndex - b.orderIndex),
+    };
+  });
 }
 
 /**

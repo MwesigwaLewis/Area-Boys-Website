@@ -7,18 +7,23 @@ import styles from './SiteBootSequence.module.css';
 const SIGNAL_BARS = [9, 15, 21, 13, 18, 8, 17, 11, 20, 14, 8];
 
 export function SiteBootSequence({
-  show,
   siteName,
 }: {
-  show: boolean;
   siteName: string;
 }) {
   const logoRef = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(show);
+  const [visible, setVisible] = useState(false);
   const [transferring, setTransferring] = useState(false);
 
   useEffect(() => {
-    if (!show) return;
+    const hasBooted = document.cookie
+      .split(';')
+      .some((cookie) => cookie.trim() === 'area-boys-booted=1');
+    if (!hasBooted) setVisible(true);
+  }, []);
+
+  useEffect(() => {
+    if (!visible) return;
 
     const root = document.documentElement;
     root.classList.add('site-booting');
@@ -73,7 +78,7 @@ export function SiteBootSequence({
       animation?.cancel();
       root.classList.remove('site-booting');
     };
-  }, [show]);
+  }, [visible]);
 
   if (!visible) return null;
 

@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from 'next';
-import { cookies } from 'next/headers';
 import { GoogleAnalytics } from '@next/third-parties/google';
 import { Footer, Header } from '@/components/layout';
 import { SiteBootSequence } from '@/components/layout/SiteBootSequence';
@@ -7,7 +6,7 @@ import { SITE_CONFIG } from '@/lib/constants';
 import { getNavigation } from '@/lib/db-helpers';
 import { getPublicSiteConfig, type PublicBrandSettings } from '@/lib/public-site-config';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 604800;
 
 function getAbsoluteUrl(value: string | undefined, fallback: string) {
   try {
@@ -99,8 +98,6 @@ export async function generateViewport(): Promise<Viewport> {
 }
 
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
-  const cookieStore = await cookies();
-  const showBootSequence = cookieStore.get('area-boys-booted')?.value !== '1';
   const [{ featureFlags, siteSettings }, mainNavigation, footerNavigation] = await Promise.all([
     getPublicSiteConfig(),
     getNavigation('main'),
@@ -153,7 +150,7 @@ export default async function PublicLayout({ children }: { children: React.React
   return (
     <div className="min-h-screen bg-paper" style={themeStyle}>
       <Header featureFlags={featureFlags} siteSettings={brandSettings} navigation={mainNavigation} />
-      <SiteBootSequence show={showBootSequence} siteName={siteName} />
+      <SiteBootSequence siteName={siteName} />
       {children}
       <Footer featureFlags={featureFlags} siteSettings={brandSettings} navigation={footerNavigation} />
       <script

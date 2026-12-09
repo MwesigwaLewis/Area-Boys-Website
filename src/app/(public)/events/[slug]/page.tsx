@@ -9,6 +9,10 @@ import { ArrowLeft, Calendar, Clock, MapPin, Music } from 'lucide-react';
 import { getPublicSiteConfig } from '@/lib/public-site-config';
 import { getYouTubeVideoId } from '@/lib/youtube';
 
+export function generateStaticParams(): { slug: string }[] {
+  return [];
+}
+
 // Loading fallback
 function Loading() {
   return <LoadingScreen message="Checking the venue..." />;

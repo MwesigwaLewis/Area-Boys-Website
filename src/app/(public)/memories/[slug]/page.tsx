@@ -8,6 +8,10 @@ import { formatDate } from '@/lib/utils';
 import { ArrowLeft, Calendar, MapPin, Music, MapPin as PinIcon } from 'lucide-react';
 import { getPublicSiteConfig } from '@/lib/public-site-config';
 
+export function generateStaticParams(): { slug: string }[] {
+  return [];
+}
+
 // Loading fallback
 function Loading() {
   return <LoadingScreen message="Unpinning the photo..." />;

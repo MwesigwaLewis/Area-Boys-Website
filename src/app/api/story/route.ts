@@ -15,6 +15,7 @@ export async function GET() {
     if (disabledResponse) return disabledResponse;
 
     const storySections = await storage.storySection.findMany({
+      publicCache: !isAdminRequest,
       where: isAdminRequest ? {} : { isActive: true },
       include: {
         timelineEntries: {

@@ -30,6 +30,7 @@ export async function GET(request: NextRequest) {
     }
 
     const albums = await storage.album.findMany({
+      publicCache: !session?.user || session.user.role !== 'ADMIN',
       where,
       include: {
         artwork: true,
